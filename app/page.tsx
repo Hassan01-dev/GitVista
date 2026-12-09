@@ -2,7 +2,7 @@ import Link from "next/link";
 import { Brand } from "@/components/Brand";
 import { RepoInput } from "@/components/RepoInput";
 
-const EXAMPLES = ["facebook/react", "vercel/next.js", "rails/rails", "django/django", "torvalds/linux"];
+const EXAMPLES = ["facebook/react", "vercel/next.js", "rails/rails", "django/django", "torvalds/linux", "gaearon"];
 
 const STEPS = [
   ["Paste a link", "Any GitHub URL works: a repo, a branch, a folder, even a single file."],
@@ -13,6 +13,7 @@ const STEPS = [
 const LENSES = [
   ["Atlas", "The whole repository as a zoomable map, coloured by language.", true],
   ["Logbook", "The whole history as a river of contributors, plus every commit in order.", true],
+  ["Profiles", "Paste a username for their year, their repos as islands, their languages and more.", true],
   ["Import graph", "Which files depend on which, parsed from real import statements.", false],
   ["Crew", "Who works where, from the files their commits touch.", false],
 ] as const;

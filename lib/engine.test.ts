@@ -76,3 +76,41 @@ test("cards escape repo text and state what they count", () => {
   assert.ok(ring.includes(">3</text>") && ring.includes("busiest on Mondays"));
   assert.ok(ringCard("a/b", [], "dark").includes("No commits in the last year"));
 });
+
+import { shapeProfile } from "./profile.ts";
+import { languagesCard, PROFILE_CARDS } from "./cards.ts";
+
+test("shapes a GraphQL profile without inventing or leaking anything", () => {
+  const day = (date: string, weekday: number, contributionCount: number) => ({ date, weekday, contributionCount });
+  const p = shapeProfile({
+    login: "ada", name: "", bio: null, avatarUrl: "x", url: "u", company: null, location: null, websiteUrl: null,
+    createdAt: "2015-01-01T00:00:00Z", followers: { totalCount: 1 }, following: { totalCount: 2 },
+    repositories: {
+      totalCount: 2,
+      nodes: [
+        { name: "a", description: null, stargazerCount: 5, forkCount: 0, isArchived: false, primaryLanguage: { name: "Go", color: "#0f0" },
+          languages: { edges: [{ size: 300, node: { name: "Go", color: "#0f0" } }, { size: 100, node: { name: "Rare", color: null } }] } },
+        { name: "b", description: null, stargazerCount: 2, forkCount: 0, isArchived: true, primaryLanguage: null,
+          languages: { edges: [{ size: 200, node: { name: "Go", color: "#0f0" } }] } },
+      ],
+    },
+    contributionsCollection: {
+      totalCommitContributions: 3, totalPullRequestContributions: 0, totalPullRequestReviewContributions: 0,
+      totalIssueContributions: 0, totalRepositoryContributions: 0, restrictedContributionsCount: 0,
+      contributionCalendar: { totalContributions: 3, weeks: [{ contributionDays: [day("2026-12-08", 2, 1), day("2026-12-09", 3, 2)] }] },
+      commitContributionsByRepository: [
+        { repository: { nameWithOwner: "ada/secret", isPrivate: true, stargazerCount: 0, primaryLanguage: null }, contributions: { totalCount: 9 } },
+        { repository: { nameWithOwner: "ada/a", isPrivate: false, stargazerCount: 5, primaryLanguage: null }, contributions: { totalCount: 3 } },
+      ],
+    },
+  });
+  assert.equal(p.name, null); // empty name falls back to the login on the page
+  assert.equal(p.stars, 7);
+  assert.deepEqual(p.languages.map((l) => [l.name, l.bytes]), [["Go", 500], ["Rare", 100]]);
+  assert.deepEqual(p.calendar[0].days, [0, 0, 1, 2, 0, 0, 0]); // partial week padded, Sunday-first
+  assert.equal(p.calendar[0].week, Date.parse("2026-12-06")); // the Sunday before
+  assert.deepEqual(p.voyages.map((v) => v.repo), ["ada/a"]); // private repo never named
+  for (const render of Object.values(PROFILE_CARDS)) assert.ok(render(p, "dark").startsWith("<svg"));
+  // "<1%" must be escaped or the SVG is invalid
+  assert.ok(!languagesCard("L", "c", [{ name: "A", color: "#000", bytes: 999 }, { name: "B", color: "#111", bytes: 1 }], "dark").includes("<1%"));
+});

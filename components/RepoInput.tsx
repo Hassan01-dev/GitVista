@@ -2,7 +2,7 @@
 
 import { useRouter } from "next/navigation";
 import { useState } from "react";
-import { parseRepoInput, repoHref } from "@/lib/parse";
+import { parseOwnerInput, parseRepoInput, repoHref } from "@/lib/parse";
 
 export function RepoInput({ compact = false }: { compact?: boolean }) {
   const router = useRouter();
@@ -12,8 +12,10 @@ export function RepoInput({ compact = false }: { compact?: boolean }) {
   function go(e: React.FormEvent) {
     e.preventDefault();
     const ref = parseRepoInput(value);
+    const person = ref ? null : parseOwnerInput(value);
+    if (person) return router.push(`/${encodeURIComponent(person)}`);
     if (!ref) {
-      setError("Paste a GitHub link like github.com/owner/repository, or just owner/repository.");
+      setError("Paste a GitHub link like github.com/owner/repository, a username, or just owner/repository.");
       return;
     }
     router.push(repoHref(ref.owner, ref.repo, ref.rest));
@@ -30,7 +32,7 @@ export function RepoInput({ compact = false }: { compact?: boolean }) {
           value={value}
           onChange={(e) => (setValue(e.target.value), setError(""))}
           placeholder="https://github.com/owner/repository"
-          aria-label="GitHub repository link"
+          aria-label="GitHub repository or profile link"
           aria-invalid={!!error}
           spellCheck={false}
           autoCapitalize="off"

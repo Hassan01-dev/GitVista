@@ -1,14 +1,12 @@
 import type { NextRequest } from "next/server";
 import { ghServer, NAME } from "@/lib/gh-server";
-import { crewCard, heatmapCard, messageCard, ringCard, type CardCrew, type Theme } from "@/lib/cards";
+import { CACHE_LONG as LONG, CACHE_SHORT as SHORT, crewCard, heatmapCard, messageCard, ringCard, svgResponse as svg, type CardCrew, type Theme } from "@/lib/cards";
 import type { DayActivity } from "@/lib/history";
 
 // README cards: /api/card/{owner}/{repo}/{ring|heatmap|crew}.svg?theme=light
 // Served from the CDN cache for hours, so a popular README costs a handful of API calls.
 export const maxDuration = 30;
 
-const LONG = "public, max-age=3600, s-maxage=14400, stale-while-revalidate=86400";
-const SHORT = "public, max-age=60, s-maxage=60";
 
 class CardError extends Error {}
 
@@ -30,18 +28,6 @@ export async function GET(req: NextRequest, ctx: RouteContext<"/api/card/[owner]
     const msg = e instanceof CardError ? e.message : "Couldn't reach GitHub. Try again shortly.";
     return svg(messageCard(name, msg, theme), SHORT);
   }
-}
-
-function svg(body: string, cache: string, status = 200) {
-  return new Response(body, {
-    status,
-    headers: {
-      "content-type": "image/svg+xml; charset=utf-8",
-      "cache-control": cache,
-      // If someone opens the image directly, nothing in it may run or load.
-      "content-security-policy": "default-src 'none'; img-src data:; style-src 'unsafe-inline'",
-    },
-  });
 }
 
 async function get(path: string): Promise<Response> {

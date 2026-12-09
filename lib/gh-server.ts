@@ -12,3 +12,16 @@ export function ghServer(pathAndQuery: string): Promise<Response> {
 
 /** Owner and repo names as GitHub allows them; anything else never reaches GitHub. */
 export const NAME = /^[\w.-]+$/;
+
+/** GitHub GraphQL (needs GITHUB_TOKEN: GraphQL has no anonymous access). */
+export async function ghGraphql<T>(query: string, variables: Record<string, unknown>): Promise<{ data?: T; status: number; errors?: { type?: string; message: string }[] }> {
+  if (!process.env.GITHUB_TOKEN) return { status: 401 };
+  const res = await fetch("https://api.github.com/graphql", {
+    method: "POST",
+    headers: { Authorization: `Bearer ${process.env.GITHUB_TOKEN}`, "User-Agent": "RepoScope", "Content-Type": "application/json" },
+    body: JSON.stringify({ query, variables }),
+  });
+  if (!res.ok) return { status: res.status };
+  const body = await res.json();
+  return { status: res.status, data: body.data, errors: body.errors };
+}

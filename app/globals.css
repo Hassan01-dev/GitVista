@@ -67,3 +67,7 @@ body {
 @media (prefers-reduced-motion: reduce) {
   .swap-out, .swap-in { animation-duration: 1ms; animation-delay: 0ms; }
 }
+
+/* Card SVGs shown on the page (not as images) can use the site's own fonts. */
+.card-svg [font-family*="Spectral"] { font-family: var(--font-serif); }
+.card-svg [font-family*="BlinkMacSystemFont"] { font-family: var(--font-sans); }

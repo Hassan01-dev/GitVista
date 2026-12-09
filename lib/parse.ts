@@ -7,7 +7,7 @@ export interface RepoRef {
   rest: string[];
 }
 
-const OWNER = /^[A-Za-z0-9](?:[A-Za-z0-9-]{0,38})$/;
+export const OWNER = /^[A-Za-z0-9](?:[A-Za-z0-9-]{0,38})$/;
 const REPO = /^[A-Za-z0-9_.-]{1,100}$/;
 
 export function parseRepoInput(input: string): RepoRef | null {
@@ -23,6 +23,12 @@ export function parseRepoInput(input: string): RepoRef | null {
   const repo = parts[1].replace(/\.git$/i, "");
   if (!OWNER.test(owner) || !REPO.test(repo) || repo === "." || repo === "..") return null;
   return { owner, repo, rest: parts.slice(2) };
+}
+
+/** A pasted profile link or bare username ("github.com/torvalds", "@torvalds"). */
+export function parseOwnerInput(input: string): string | null {
+  const s = input.trim().replace(/^@/, "").replace(/^(?:https?:\/\/)?(?:www\.)?github\.com\//i, "").split(/[?#]/)[0].replace(/\/+$/, "");
+  return OWNER.test(s) ? s : null;
 }
 
 export function repoHref(owner: string, repo: string, rest: string[] = []): string {

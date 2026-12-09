@@ -1,7 +1,8 @@
 "use client";
 
 import { useRef, useState } from "react";
-import { Check, CodeXml, Copy, X } from "lucide-react";
+import { CodeXml, X } from "lucide-react";
+import { CopyEmbed, embedSnippet } from "@/components/CopyEmbed";
 
 const CARDS = [
   ["ring", "Year ring", "The last 52 weeks as a dial, one spoke per week.", "commit activity"],
@@ -13,28 +14,11 @@ const CARDS = [
 export function EmbedDialog({ owner, repo }: { owner: string; repo: string }) {
   const ref = useRef<HTMLDialogElement>(null);
   const [open, setOpen] = useState(false);
-  const [copied, setCopied] = useState<string | null>(null);
 
   const origin = open ? window.location.origin : "";
   const local = /^https?:\/\/(localhost|127\.0\.0\.1)/.test(origin);
-  const src = (kind: string) => `${origin}/api/card/${owner}/${repo}/${kind}.svg`;
-  const snippet = (kind: string, alt: string) =>
-    `<a href="${origin}/${owner}/${repo}/commits"><picture>
-  <source media="(prefers-color-scheme: dark)" srcset="${src(kind)}">
-  <img alt="${owner}/${repo} ${alt}" src="${src(kind)}?theme=light">
-</picture></a>`;
-
-  async function copy(kind: string, text: string, pre: HTMLElement | null) {
-    try {
-      await navigator.clipboard.writeText(text);
-      setCopied(kind);
-    } catch {
-      // Clipboard blocked (some in-app browsers, plain http): select it for ⌘C instead.
-      if (pre) getSelection()?.selectAllChildren(pre);
-      setCopied(`${kind}:selected`);
-    }
-    setTimeout(() => setCopied((k) => (k?.startsWith(kind) ? null : k)), 2400);
-  }
+  const src = (kind: string) => `/api/card/${owner}/${repo}/${kind}.svg`;
+  const href = `/${owner}/${repo}/commits`;
 
   return (
     <>
@@ -72,26 +56,20 @@ export function EmbedDialog({ owner, repo }: { owner: string; repo: string }) {
             )}
             <div className="mt-4 grid gap-6">
               {CARDS.map(([kind, title, hint, alt]) => {
-                const text = snippet(kind, alt);
+                const text = embedSnippet(origin, href, src(kind), `${owner}/${repo} ${alt}`);
                 return (
                   <section key={kind} className="grid gap-3 border-t border-coast pt-4">
                     <div>
                       <h3 className="font-serif text-base italic">{title}</h3>
                       <p className="mb-3 text-xs text-muted">{hint}</p>
                       {/* eslint-disable-next-line @next/next/no-img-element */}
-                      <img src={src(kind)} alt={`${title} card preview`} className="max-h-72 max-w-full" />
+                      <img src={origin + src(kind)} alt={`${title} card preview`} className="max-h-72 max-w-full" />
                     </div>
                     <div className="flex min-w-0 flex-col gap-2">
                       <pre className="overflow-x-auto rounded-md border border-coast bg-sea p-3 font-mono text-[11px] leading-relaxed text-muted">
                         {text}
                       </pre>
-                      <button
-                        onClick={(e) => copy(kind, text, e.currentTarget.previousElementSibling as HTMLElement)}
-                        className="flex items-center gap-1.5 self-start rounded-md border border-coast px-3 py-1.5 text-xs hover:border-brass hover:text-brass"
-                      >
-                        {copied?.startsWith(kind) ? <Check size={13} /> : <Copy size={13} />}
-                        {copied === kind ? "Copied" : copied === `${kind}:selected` ? "Selected: press ⌘C or Ctrl+C" : "Copy snippet"}
-                      </button>
+                      <CopyEmbed href={href} src={src(kind)} alt={`${owner}/${repo} ${alt}`} label="Copy snippet" />
                     </div>
                   </section>
                 );

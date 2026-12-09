@@ -43,6 +43,21 @@ The **Embed** button in every repo header gives copy-ready snippets for three im
 
 Add `?theme=light` for the light version. The copied snippet uses `<picture>` so it follows the reader's GitHub theme. Cards are plain SVG drawn on the server (fonts fall back to system ones, avatars are embedded, nothing runs), and they are CDN-cached for 4 hours, so a busy README costs a few API calls, not one per view. If GitHub can't supply the data, the card says why instead of showing a broken image.
 
+## Profiles (live)
+
+Paste a username or profile link (or go to `/username`) for a person's page: their header stats and six charts, each one also a README card.
+
+| Card | What it shows |
+| --- | --- |
+| Year at a glance (`ring`) | the last 12 months of contributions as a dial |
+| Contribution compass (`compass`) | commits, pull requests, code reviews and issues as the four points of a compass, with private contributions noted but not itemised |
+| Contribution calendar (`heatmap`) | the same year as a grid |
+| Archipelago (`islands`) | their 30 most-starred repos as islands, area = stars, colour = language; each opens in Atlas |
+| Languages (`languages`) | code size by language, summed over their (up to 100 most-starred) public repos |
+| Voyages (`voyages`) | the public repos they committed to in the last year. Private repos are never named |
+
+Card URLs: `/api/profile-card/{username}/{card}.svg`, with `?theme=light` for light. All of it comes from **one GitHub GraphQL request** (1 point of 5,000/hour), so profiles need `GITHUB_TOKEN`. Pages are cached for an hour per person and cards for 4 hours on the CDN. Organizations get a short notice instead (their charts are their repos).
+
 Coming next: Import graph (parsed imports) and Crew (who works where).
 
 ## How data is fetched
@@ -76,7 +91,7 @@ Tested against facebook/react (7.3k files), rails/rails (5k), django/django (7.1
 ```bash
 npm install
 npm run dev        # http://localhost:3000
-npm test           # URL parsing, atlas building, contributor-stats reducer
+npm test           # URL parsing, atlas building, contributor stats, cards, profile shaping
 npm run lint
 ```
 
@@ -96,7 +111,7 @@ Configuration lives in `wrangler.jsonc` (worker name, compatibility flags) and `
 
 | Name | Required | Used for |
 | --- | --- | --- |
-| `GITHUB_TOKEN` | Recommended | README cards, and the `/api/gh` fallback: 5,000 requests/hour once a visitor's own 60 run out, and the River for 10k+ commit repos. Without it, the server only has its own anonymous 60/hour. A fine-grained token with "Public repositories (read-only)" and no permissions is enough. |
+| `GITHUB_TOKEN` | Recommended (required for profiles) | Profiles (GitHub's GraphQL API has no anonymous access), README cards, and the `/api/gh` fallback: 5,000 requests/hour once a visitor's own 60 run out, and the River for 10k+ commit repos. Without it, the server only has its own anonymous 60/hour. A fine-grained token with "Public repositories (read-only)" and no permissions is enough. |
 
 Requests start in the visitor's browser with their own quota. Set the token with `npx wrangler secret put GITHUB_TOKEN`, or in `.dev.vars` / `.env.local` locally. It is never sent to the browser.
 
@@ -110,7 +125,11 @@ components/atlas/*           IndexView, FieldGuide, SourcePanel, FlyTo
 components/logbook/*         Logbook page, River, YearRing, CommitLog, CommitPanel, LogSidebar
 components/RepoFrame.tsx     shared header + repo metadata for every lens (fetched once)
 app/api/gh/[...path]         allowlisted GitHub pass-through (quota fallback, big stats)
-app/api/card/...             README cards as SVG; drawing lives in lib/cards.ts
+app/api/card/...             repo README cards as SVG; drawing lives in lib/cards.ts
+app/api/profile-card/...     people README cards (same renderers)
+app/[owner]/page.tsx         profile page (server-rendered, cached an hour)
+lib/profile.ts               one GraphQL request → Profile
+lib/gh-server.ts             server-side GitHub fetch + GraphQL with the token
 lib/history.ts               commits, counts, stats (202 polling), commit details
 lib/crew.ts                  contributor-stats reducer (runs in lib/crew.worker.ts)
 lib/github.ts                GitHub fetches, retries, rate-limit errors, dedup, truncation fallback
