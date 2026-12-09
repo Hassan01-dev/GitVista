@@ -5,7 +5,7 @@ import { RepoInput } from "@/components/RepoInput";
 const EXAMPLES = ["facebook/react", "vercel/next.js", "rails/rails", "django/django", "torvalds/linux", "gaearon"];
 
 const STEPS = [
-  ["Paste a link", "Any GitHub URL works: a repo, a branch, a folder, even a single file."],
+  ["Paste a link", "Any GitHub URL works: a profile, a repo, a branch, a folder, even a single file. Or just a username."],
   ["We read the tree", "Two requests to GitHub fetch every path and size. Nothing is stored on our side."],
   ["Fly around", "Folders become regions, files become plots sized by their bytes. Zoom until names appear."],
 ];
@@ -41,8 +41,8 @@ export default function Home() {
           </p>
 
           <p className="mt-5 max-w-xl text-lg leading-relaxed text-muted">
-            Change one word in a GitHub link and the repository turns into a map you can fly over. Every
-            folder is a region, every file a plot sized by its bytes.
+            Paste any GitHub link, for a repository or a person. A repository becomes a map you can fly over
+            and a history you can read. A username becomes a profile of charts you can drop into a README.
           </p>
 
           <div className="mt-9 max-w-2xl">

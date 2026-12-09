@@ -1,9 +1,22 @@
 import Link from "next/link";
 import { CircleDot, Clock, ExternalLink, GitBranch, GitFork, Star } from "lucide-react";
 import { Brand } from "@/components/Brand";
-import { EmbedDialog } from "@/components/EmbedDialog";
+import { EmbedDialog, type EmbedCard } from "@/components/EmbedDialog";
 import type { Repo } from "@/lib/github";
 import { fmtAgo, fmtCompact } from "@/lib/format";
+
+/** The repo README cards (drawn by /api/card). */
+export const REPO_CARDS = [
+  ["ring", "Year ring", "The last 52 weeks of commits as a dial, one spoke per week.", "commit activity"],
+  ["heatmap", "Heatmap", "The same 52 weeks as a calendar grid.", "commit activity"],
+  ["rhythm", "Week rhythm", "Commits by weekday over the last 52 weeks, as a wind rose.", "commits by weekday"],
+  ["crew", "Crew", "The top 10 contributors by commits, all time.", "top contributors"],
+  ["languages", "Languages", "Code size by language, as GitHub counts it: docs, lockfiles and data files are left out.", "languages"],
+] as const;
+export type RepoCard = (typeof REPO_CARDS)[number][0];
+
+const repoCards = (owner: string, name: string): EmbedCard[] =>
+  REPO_CARDS.map(([kind, title, hint, alt]) => ({ kind, title, hint, src: `/api/card/${owner}/${name}/${kind}.svg`, alt: `${owner}/${name} ${alt}` }));
 
 // [id, label, path under /owner/repo]; null path = not built yet.
 const LENSES = [
@@ -40,7 +53,7 @@ export function RepoHeader({ owner, name, repo, lens }: { owner: string; name: s
             <Stat icon={<CircleDot size={13} />} label={`${fmtCompact(repo.openIssues)} open`} title="Open issues and pull requests" />
             <Stat icon={<GitBranch size={13} />} label={repo.defaultBranch} title="Default branch" />
             <Stat icon={<Clock size={13} />} label={`pushed ${fmtAgo(repo.pushedAt)}`} />
-            <EmbedDialog owner={repo.owner} repo={repo.name} />
+            <EmbedDialog cards={repoCards(repo.owner, repo.name)} href={`/${repo.owner}/${repo.name}/commits`} />
             <a href={repo.htmlUrl} target="_blank" rel="noreferrer" className="flex shrink-0 items-center gap-1 hover:text-ink">
               GitHub <ExternalLink size={12} />
             </a>

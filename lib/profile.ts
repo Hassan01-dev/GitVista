@@ -21,7 +21,7 @@ export interface Voyage {
   repo: string; // owner/name
   stars: number;
   language: { name: string; color: string } | null;
-  commits: number;
+  commits: number; // commits, or pull requests for `ports`
 }
 export interface ContributionMix {
   commits: number;
@@ -48,9 +48,11 @@ export interface Profile {
   stars: number; // sum over `repos`
   languages: Language[]; // bytes summed over `repos`, largest first
   calendar: DayActivity[]; // last ~53 weeks, Sunday-first
+  daily: { date: string; count: number }[]; // the same days in order, ending today
   contributions: number;
   mix: ContributionMix;
   voyages: Voyage[]; // public repos they committed to in the last year, most commits first
+  ports: Voyage[]; // public repos owned by others that they opened pull requests to, last year
 }
 
 export type ProfileProblem = "not-found" | "organization" | "no-token" | "rate-limited" | "unavailable";
@@ -83,11 +85,19 @@ const QUERY = `query($login: String!) {
         repository { nameWithOwner isPrivate stargazerCount primaryLanguage { name color } }
         contributions { totalCount }
       }
+      pullRequestContributionsByRepository(maxRepositories: 25) {
+        repository { nameWithOwner isPrivate stargazerCount primaryLanguage { name color } }
+        contributions { totalCount }
+      }
     }
   }
 }`;
 
 type Lang = { name: string; color: string | null } | null;
+type RawByRepo = {
+  repository: { nameWithOwner: string; isPrivate: boolean; stargazerCount: number; primaryLanguage: Lang };
+  contributions: { totalCount: number };
+};
 interface Raw {
   repositoryOwner: { __typename: string } | null;
   user: {
@@ -106,10 +116,8 @@ interface Raw {
       totalCommitContributions: number; totalPullRequestContributions: number; totalPullRequestReviewContributions: number;
       totalIssueContributions: number; totalRepositoryContributions: number; restrictedContributionsCount: number;
       contributionCalendar: { totalContributions: number; weeks: { contributionDays: { date: string; weekday: number; contributionCount: number }[] }[] };
-      commitContributionsByRepository: {
-        repository: { nameWithOwner: string; isPrivate: boolean; stargazerCount: number; primaryLanguage: Lang };
-        contributions: { totalCount: number };
-      }[];
+      commitContributionsByRepository: RawByRepo[];
+      pullRequestContributionsByRepository?: RawByRepo[];
     };
   } | null;
 }
@@ -128,6 +136,17 @@ export const getProfile = cache(async (login: string): Promise<Profile> => {
   if (!u) throw new ProfileError(res.data.repositoryOwner?.__typename === "Organization" ? "organization" : "not-found");
   return shapeProfile(u);
 });
+
+// Never name private repositories, even if the server's token could see them.
+const byRepo = (list: RawByRepo[]): Voyage[] =>
+  list
+    .filter((v) => !v.repository.isPrivate)
+    .map((v) => ({
+      repo: v.repository.nameWithOwner,
+      stars: v.repository.stargazerCount,
+      language: lang(v.repository.primaryLanguage),
+      commits: v.contributions.totalCount,
+    }));
 
 /** Pure: raw GraphQL user → Profile. Exported for tests. */
 export function shapeProfile(u: NonNullable<Raw["user"]>): Profile {
@@ -186,14 +205,10 @@ export function shapeProfile(u: NonNullable<Raw["user"]>): Profile {
       newRepos: c.totalRepositoryContributions,
       private: c.restrictedContributionsCount,
     },
-    // Never name private repositories, even if the server's token could see them.
-    voyages: c.commitContributionsByRepository
-      .filter((v) => !v.repository.isPrivate)
-      .map((v) => ({
-        repo: v.repository.nameWithOwner,
-        stars: v.repository.stargazerCount,
-        language: lang(v.repository.primaryLanguage),
-        commits: v.contributions.totalCount,
-      })),
+    daily: c.contributionCalendar.weeks.flatMap((w) => w.contributionDays.map((d) => ({ date: d.date, count: d.contributionCount }))),
+    voyages: byRepo(c.commitContributionsByRepository),
+    ports: byRepo(c.pullRequestContributionsByRepository ?? [])
+      .filter((v) => !v.repo.toLowerCase().startsWith(`${u.login.toLowerCase()}/`))
+      .sort((a, b) => b.commits - a.commits),
   };
 }

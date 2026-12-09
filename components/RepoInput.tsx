@@ -31,7 +31,7 @@ export function RepoInput({ compact = false }: { compact?: boolean }) {
         <input
           value={value}
           onChange={(e) => (setValue(e.target.value), setError(""))}
-          placeholder="https://github.com/owner/repository"
+          placeholder="github.com/owner/repository or github.com/username"
           aria-label="GitHub repository or profile link"
           aria-invalid={!!error}
           spellCheck={false}
@@ -47,7 +47,7 @@ export function RepoInput({ compact = false }: { compact?: boolean }) {
             compact ? "px-3 text-sm" : "px-5"
           }`}
         >
-          Open the map
+          Open
         </button>
       </div>
       {error && <p className="mt-2 text-sm text-red-300">{error}</p>}

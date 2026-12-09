@@ -1,8 +1,10 @@
 import { notFound } from "next/navigation";
 import { Building2, ExternalLink, Link2, MapPin } from "lucide-react";
 import { Brand } from "@/components/Brand";
+import { CardSvg } from "@/components/CardSvg";
 import { CopyEmbed } from "@/components/CopyEmbed";
-import { PROFILE_CARDS, type ProfileCard } from "@/lib/cards";
+import { EmbedDialog } from "@/components/EmbedDialog";
+import { PROFILE_CARD_INFO, PROFILE_CARDS, type ProfileCard } from "@/lib/cards";
 import { fmtCompact, fmtNum } from "@/lib/format";
 import { OWNER } from "@/lib/parse";
 import { getProfile, ProfileError, type Profile } from "@/lib/profile";
@@ -33,10 +35,11 @@ export default async function ProfilePage({ params }: PageProps<"/[owner]">) {
   // Cards shrink to fit; the wide heatmap scrolls sideways instead (its cells would be unreadable).
   const card = (kind: ProfileCard) => (
     <figure className="flex min-w-0 max-w-full flex-col items-start gap-3">
-      <div
+      <CardSvg
+        svg={PROFILE_CARDS[kind](p, "dark")}
         className={`card-svg max-w-full [&>svg]:h-auto ${kind === "heatmap" ? "overflow-x-auto [&>svg]:max-w-none" : "[&>svg]:max-w-full"}`}
-        dangerouslySetInnerHTML={{ __html: PROFILE_CARDS[kind](p, "dark") }} />
-      <CopyEmbed href={`/${p.login}`} src={`/api/profile-card/${p.login}/${kind}.svg`} alt={`${p.login}: ${kind}`} />
+      />
+      <CopyEmbed href={`/${p.login}`} src={`/api/profile-card/${p.login}/${kind}.svg`} alt={`${p.login}: ${PROFILE_CARD_INFO[kind][0]}`} />
     </figure>
   );
   const joined = new Date(p.createdAt).getUTCFullYear();
@@ -47,9 +50,21 @@ export default async function ProfilePage({ params }: PageProps<"/[owner]">) {
         <Brand />
         <span className="text-coast" aria-hidden>/</span>
         <span className="text-[15px] font-medium">{p.login}</span>
-        <a href={p.url} target="_blank" rel="noreferrer" className="ml-auto flex items-center gap-1 text-xs text-muted hover:text-ink">
-          GitHub <ExternalLink size={12} />
-        </a>
+        <div className="ml-auto flex items-center gap-4 text-xs text-muted">
+          <EmbedDialog
+            href={`/${p.login}`}
+            cards={(Object.keys(PROFILE_CARD_INFO) as ProfileCard[]).map((kind) => ({
+              kind,
+              title: PROFILE_CARD_INFO[kind][0],
+              hint: PROFILE_CARD_INFO[kind][1],
+              src: `/api/profile-card/${p.login}/${kind}.svg`,
+              alt: `${p.login}: ${PROFILE_CARD_INFO[kind][0]}`,
+            }))}
+          />
+          <a href={p.url} target="_blank" rel="noreferrer" className="flex items-center gap-1 hover:text-ink">
+            GitHub <ExternalLink size={12} />
+          </a>
+        </div>
       </header>
 
       <main className="graticule mx-auto max-w-[1280px] px-4 pb-16 sm:px-8">
@@ -84,17 +99,23 @@ export default async function ProfilePage({ params }: PageProps<"/[owner]">) {
 
         <p className="mb-6 max-w-[72ch] text-sm text-muted">
           Every chart here is also an image for a README. Copy one and paste it into your profile README (the repository
-          named after your username) or any project&apos;s. It follows the reader&apos;s light or dark mode and refreshes every few hours.
+          named after your username) or any project&apos;s. It follows the reader&apos;s light or dark mode and refreshes every
+          few hours. Hover a chart to read it; Embed has Markdown and image-link versions too.
         </p>
 
         <div className="grid items-start gap-x-8 gap-y-10 lg:grid-cols-2">
           {card("ring")}
           {card("compass")}
           <div className="min-w-0 lg:col-span-2">{card("heatmap")}</div>
-          {card("islands")}
+          {card("streaks")}
+          {card("rhythm")}
+          <div className="grid min-w-0 gap-10">
+            {card("islands")}
+            {card("voyages")}
+          </div>
           <div className="grid min-w-0 gap-10">
             {card("languages")}
-            {card("voyages")}
+            {card("ports")}
           </div>
         </div>
       </main>

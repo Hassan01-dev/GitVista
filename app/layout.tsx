@@ -14,7 +14,7 @@ const spectral = Spectral({
 export const metadata: Metadata = {
   title: "RepoScope · See inside any codebase",
   description:
-    "Swap github.com for reposcope in any repository link and explore its code as an interactive map.",
+    "Paste a GitHub repository or username: explore code as a map, read its history, and put live charts in any README.",
 };
 
 export default function RootLayout({ children }: LayoutProps<"/">) {

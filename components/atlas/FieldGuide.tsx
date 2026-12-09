@@ -1,5 +1,6 @@
 "use client";
 
+import { SideSection } from "@/components/SideSection";
 import { useState } from "react";
 import { TriangleAlert } from "lucide-react";
 import type { Atlas, FileNode } from "@/lib/atlas";
@@ -50,7 +51,7 @@ export function FieldGuide({
         </p>
       )}
 
-      <Section title="Languages" hint="by bytes · click to highlight">
+      <SideSection title="Languages" hint="by bytes · click to highlight" embed="languages">
         <div className="mb-3 flex h-2 overflow-hidden rounded-full bg-coast/50">
           {stats.languages.map((l) => (
             <span
@@ -89,9 +90,9 @@ export function FieldGuide({
             {allLangs ? "Show fewer" : `Show all ${stats.languages.length}`}
           </button>
         )}
-      </Section>
+      </SideSection>
 
-      <Section title="Landmarks">
+      <SideSection title="Landmarks">
         <ul className="space-y-1">
           {stats.largestFiles[0] && (
             <Landmark label="Highest peak" detail={fmtBytes(stats.largestFiles[0].size)} n={stats.largestFiles[0]} onGo={onGo} />
@@ -113,17 +114,17 @@ export function FieldGuide({
             />
           )}
         </ul>
-      </Section>
+      </SideSection>
 
-      <Section title="Largest regions">
+      <SideSection title="Largest regions">
         <Ranked items={stats.largestFolders} total={total} onGo={onGo} />
-      </Section>
+      </SideSection>
 
-      <Section title="Largest files">
+      <SideSection title="Largest files">
         <Ranked items={stats.largestFiles} total={total} onGo={onGo} />
-      </Section>
+      </SideSection>
 
-      <Section title="File types" hint="by count">
+      <SideSection title="File types" hint="by count">
         <div className="flex flex-wrap gap-1.5">
           {stats.extensions.map((e) => (
             <span key={e.ext} className="rounded border border-coast px-2 py-0.5 font-mono text-xs text-ink/80">
@@ -131,22 +132,11 @@ export function FieldGuide({
             </span>
           ))}
         </div>
-      </Section>
+      </SideSection>
     </div>
   );
 }
 
-function Section({ title, hint, children }: { title: string; hint?: string; children: React.ReactNode }) {
-  return (
-    <section>
-      <h3 className="mb-2.5 flex items-baseline gap-2">
-        <span className="font-serif text-base italic">{title}</span>
-        {hint && <span className="text-xs text-muted">{hint}</span>}
-      </h3>
-      {children}
-    </section>
-  );
-}
 
 function Landmark({ label, detail, n, onGo }: { label: string; detail: string; n: FileNode; onGo: (n: FileNode) => void }) {
   return (

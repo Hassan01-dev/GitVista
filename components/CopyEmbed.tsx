@@ -3,18 +3,38 @@
 import { useEffect, useRef, useState } from "react";
 import { Check, Copy } from "lucide-react";
 
-/** README snippet for a card: follows the reader's GitHub theme and links back to RepoScope. */
-export function embedSnippet(origin: string, href: string, src: string, alt: string) {
+export type EmbedFormat = "readme" | "markdown" | "url";
+
+/**
+ * How a card is pasted: README html follows the reader's GitHub theme, Markdown suits places
+ * that strip html, and the bare image URL works on any website.
+ */
+export function embedSnippet(format: EmbedFormat, origin: string, href: string, src: string, alt: string) {
+  const url = origin + src;
+  if (format === "url") return url;
+  if (format === "markdown") return `[![${alt}](${url})](${origin}${href})`;
   return `<a href="${origin}${href}"><picture>
-  <source media="(prefers-color-scheme: dark)" srcset="${origin}${src}">
-  <img alt="${alt}" src="${origin}${src}?theme=light">
+  <source media="(prefers-color-scheme: dark)" srcset="${url}">
+  <img alt="${alt}" src="${url}?theme=light">
 </picture></a>`;
 }
 
 const isLocal = (origin: string) => /^https?:\/\/(localhost|127\.0\.0\.1|\[::1\])/.test(origin);
 
 /** Copies a card's README snippet. Where the clipboard is blocked, shows it selected instead. */
-export function CopyEmbed({ href, src, alt, label = "Copy for README" }: { href: string; src: string; alt: string; label?: string }) {
+export function CopyEmbed({
+  href,
+  src,
+  alt,
+  format = "readme",
+  label = "Copy for README",
+}: {
+  href: string;
+  src: string;
+  alt: string;
+  format?: EmbedFormat;
+  label?: string;
+}) {
   const [state, setState] = useState<{ s: "idle" | "copied" | "manual"; text: string; local?: boolean }>({ s: "idle", text: "" });
   const box = useRef<HTMLTextAreaElement>(null);
   useEffect(() => {
@@ -23,7 +43,7 @@ export function CopyEmbed({ href, src, alt, label = "Copy for README" }: { href:
 
   async function copy() {
     const origin = window.location.origin;
-    const text = embedSnippet(origin, href, src, alt);
+    const text = embedSnippet(format, origin, href, src, alt);
     try {
       await navigator.clipboard.writeText(text);
       setState({ s: "copied", text, local: isLocal(origin) });

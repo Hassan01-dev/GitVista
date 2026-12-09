@@ -114,3 +114,13 @@ test("shapes a GraphQL profile without inventing or leaking anything", () => {
   // "<1%" must be escaped or the SVG is invalid
   assert.ok(!languagesCard("L", "c", [{ name: "A", color: "#000", bytes: 999 }, { name: "B", color: "#111", bytes: 1 }], "dark").includes("<1%"));
 });
+
+import { streaks } from "./cards.ts";
+
+test("streaks count runs of active days, and a quiet today doesn't end the current one", () => {
+  const d = (counts: number[]) => counts.map((count, i) => ({ date: `2026-01-${String(i + 1).padStart(2, "0")}`, count }));
+  const s = streaks(d([1, 1, 0, 2, 3, 4, 0, 1, 1, 0]));
+  assert.deepEqual([s.longest.len, s.longest.start, s.current, s.active, s.best.count], [3, 3, 2, 7, 4]);
+  assert.equal(streaks(d([1, 0, 0])).current, 0);
+  assert.equal(streaks([]).longest.len, 0);
+});

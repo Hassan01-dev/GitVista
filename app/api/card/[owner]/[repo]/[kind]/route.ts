@@ -1,28 +1,33 @@
 import type { NextRequest } from "next/server";
-import { ghServer, NAME } from "@/lib/gh-server";
-import { CACHE_LONG as LONG, CACHE_SHORT as SHORT, crewCard, heatmapCard, messageCard, ringCard, svgResponse as svg, type CardCrew, type Theme } from "@/lib/cards";
+import { ghGraphql, ghServer, NAME } from "@/lib/gh-server";
+import { CACHE_LONG as LONG, CACHE_SHORT as SHORT, crewCard, heatmapCard, languagesCard, messageCard, rhythmCard, ringCard, svgResponse as svg, type CardCrew, type Theme } from "@/lib/cards";
 import type { DayActivity } from "@/lib/history";
 
-// README cards: /api/card/{owner}/{repo}/{ring|heatmap|crew}.svg?theme=light
+// README cards: /api/card/{owner}/{repo}/{ring|heatmap|rhythm|crew|languages}.svg?theme=light
 // Served from the CDN cache for hours, so a popular README costs a handful of API calls.
 export const maxDuration = 30;
 
 
 class CardError extends Error {}
+const KINDS = ["ring", "heatmap", "rhythm", "crew", "languages"];
 
 export async function GET(req: NextRequest, ctx: RouteContext<"/api/card/[owner]/[repo]/[kind]">) {
   const { owner, repo, kind: file } = await ctx.params;
   const kind = file.replace(/\.svg$/, "");
   const theme: Theme = req.nextUrl.searchParams.get("theme") === "light" ? "light" : "dark";
   const name = `${owner}/${repo}`;
-  if (!NAME.test(owner) || !NAME.test(repo) || !["ring", "heatmap", "crew"].includes(kind))
-    return svg(messageCard("RepoScope", "Unknown card. Use ring, heatmap or crew.", theme), SHORT, 404);
+  if (!NAME.test(owner) || !NAME.test(repo) || !KINDS.includes(kind))
+    return svg(messageCard("RepoScope", `Unknown card. Use ${KINDS.join(", ")}.`, theme), SHORT, 404);
 
   try {
     const body =
       kind === "crew"
         ? crewCard(name, await loadCrew(owner, repo), theme)
-        : (kind === "ring" ? ringCard : heatmapCard)(name, await loadActivity(owner, repo), theme);
+        : kind === "languages"
+          ? await languages(owner, repo, name, theme)
+          : kind === "rhythm"
+            ? rhythmCard(name, "commits by weekday, last 52 weeks", await loadActivity(owner, repo), theme)
+            : (kind === "ring" ? ringCard : heatmapCard)(name, await loadActivity(owner, repo), theme);
     return svg(body, LONG);
   } catch (e) {
     const msg = e instanceof CardError ? e.message : "Couldn't reach GitHub. Try again shortly.";
@@ -71,4 +76,20 @@ async function inline(url: string): Promise<string | null> {
   } catch {
     return null;
   }
+}
+
+async function languages(owner: string, repo: string, name: string, theme: Theme): Promise<string> {
+  type Raw = { repository: { languages: { totalSize: number; edges: { size: number; node: { name: string; color: string | null } }[] } } | null };
+  const res = await ghGraphql<Raw>(
+    `query($o: String!, $r: String!) { repository(owner: $o, name: $r) {
+      languages(first: 8, orderBy: { field: SIZE, direction: DESC }) { totalSize edges { size node { name color } } } } }`,
+    { o: owner, r: repo },
+  );
+  if (res.status === 401) throw new CardError("This RepoScope server has no GITHUB_TOKEN set.");
+  if (res.status === 403 || res.status === 429) throw new CardError("GitHub's hourly limit is used up. Back soon.");
+  const l = res.data?.repository?.languages;
+  if (!l) throw new CardError("No public repository with that name.");
+  const langs = l.edges.map((e) => ({ name: e.node.name, color: e.node.color ?? "#8794a7", bytes: e.size }));
+  const listed = langs.reduce((s, x) => s + x.bytes, 0);
+  return languagesCard(name, "languages by code size, as GitHub counts them (no docs or lockfiles)", langs, theme, Math.max(0, l.totalSize - listed));
 }

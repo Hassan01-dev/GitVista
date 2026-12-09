@@ -176,13 +176,13 @@ export function crewCard(repo: string, crew: CardCrew[], t: Theme): string {
 }
 
 /** Public repos someone committed to in the last year, most commits first. */
-export function voyagesCard(title: string, caption: string, owner: string, voyages: Voyage[], t: Theme): string {
+export function voyagesCard(title: string, caption: string, owner: string, voyages: Voyage[], t: Theme, none = "No public commits in the last year"): string {
   const c = THEMES[t];
   const list = voyages.slice(0, 10);
   const W = 460, Y = 72;
   const H = Y + Math.max(list.length, 1) * 30 + 30;
   const label = `${title}: ${caption}`;
-  if (!list.length) return frame(t, W, H, title, caption, empty(t, W, H, Y + 20, "No public commits in the last year"), label);
+  if (!list.length) return frame(t, W, H, title, caption, empty(t, W, H, Y + 20, none), label);
   const rows = barRows(
     t, W, Y,
     list.map((v) => ({
@@ -246,10 +246,10 @@ ${labels}
 }
 
 /** Share of code by language, summed over the repos given (bytes, as GitHub measures them). */
-export function languagesCard(title: string, caption: string, langs: Language[], t: Theme): string {
+export function languagesCard(title: string, caption: string, langs: Language[], t: Theme, unlisted = 0): string {
   const c = THEMES[t];
   const W = 460, X = 20, BW = W - 40, Y = 70;
-  const sum = langs.reduce((s, l) => s + l.bytes, 0);
+  const sum = langs.reduce((s, l) => s + l.bytes, 0) + unlisted;
   const top = langs.slice(0, 8);
   const rest = sum - top.reduce((s, l) => s + l.bytes, 0);
   const shown = rest > 0 ? [...top, { name: "Other", color: c.muted, bytes: rest }] : top;
@@ -328,27 +328,120 @@ export function messageCard(repo: string, msg: string, t: Theme): string {
   return frame(t, 380, 96, repo, msg, "", `${repo}: ${msg}`);
 }
 
-/** The people cards, in page order. The profile page and /api/profile-card both use this. */
-export const PROFILE_CARDS = {
-  ring: (p: Profile, t: Theme) => ringCard("Year at a glance", p.calendar, t, "contribution", `${p.login} · contributions, last 12 months`),
-  compass: (p: Profile, t: Theme) =>
-    compassCard("Contribution compass", `${p.login} · ${plural(p.contributions, "contribution")}, last 12 months`, p.mix, t),
-  heatmap: (p: Profile, t: Theme) => heatmapCard("Contribution calendar", p.calendar, t, "contribution", `${p.login} · `),
-  islands: (p: Profile, t: Theme) =>
+/** Activity by weekday as a wind rose: one petal per day, length by √count. */
+export function rhythmCard(title: string, caption: string, weeks: DayActivity[], t: Theme, unit = "commit"): string {
+  const c = THEMES[t];
+  const W = 340, H = 372, CX = 170, CY = 212, R0 = 16, R = 100;
+  const by = [0, 1, 2, 3, 4, 5, 6].map((d) => weeks.reduce((s, w) => s + w.days[d], 0));
+  const total = by.reduce((a, b) => a + b, 0);
+  const label = `${title}: ${DAY_NAMES.map((d, i) => `${d} ${num(by[i])}`).join(", ")}`;
+  if (!total) return frame(t, W, H, title, caption, empty(t, W, H, CY, `No ${unit}s in the last year`), label);
+
+  const max = Math.max(...by), top = by.indexOf(max);
+  const step = (2 * Math.PI) / 7;
+  const petal = arc<number>()
+    .innerRadius(R0)
+    .outerRadius((d) => R0 + (R - R0) * Math.sqrt(by[d] / max))
+    .startAngle((d) => d * step - step / 2 + 0.05)
+    .endAngle((d) => d * step + step / 2 - 0.05)
+    .cornerRadius(3);
+  const petals = by
+    .map((v, d) => `<path d="${petal(d)}" fill="${c.heat(Math.sqrt(v / max))}"${d === top ? ` stroke="${c.accent}" stroke-width="1.5"` : ""}><title>${plural(v, unit)} on ${DAY_NAMES[d]}s, last 12 months</title></path>`)
+    .join("");
+  const labels = by
+    .map((v, d) => {
+      const a = d * step, x = Math.sin(a) * (R + 22), y = -Math.cos(a) * (R + 22);
+      return `<text x="${x.toFixed(1)}" y="${(y - 2).toFixed(1)}" text-anchor="middle" font-size="10" fill="${c.muted}">${DAY_NAMES[d].slice(0, 3)}</text>
+<text x="${x.toFixed(1)}" y="${(y + 11).toFixed(1)}" text-anchor="middle" font-size="11" fill="${c.ink}">${compact(v)}</text>`;
+    })
+    .join("");
+  const body = `<g transform="translate(${CX},${CY})" font-family="${SANS}">
+${[1 / 3, 2 / 3, 1].map((f) => `<circle r="${(R0 + (R - R0) * f).toFixed(1)}" fill="none" stroke="${c.rule}" stroke-dasharray="2 3"/>`).join("")}
+${petals}<circle r="${R0 - 4}" fill="none" stroke="${c.rule}"/>${labels}</g>`;
+  return frame(t, W, H, title, caption, body, label);
+}
+
+/** Runs of consecutive active days. Today may still be in progress, so a quiet today doesn't end the current run. */
+export function streaks(daily: { date: string; count: number }[]) {
+  let longest = { len: 0, start: -1, end: -1 }, run = 0, start = 0;
+  daily.forEach((d, i) => {
+    if (!d.count) return void (run = 0);
+    if (!run) start = i;
+    run++;
+    if (run > longest.len) longest = { len: run, start, end: i };
+  });
+  let i = daily.length - 1, current = 0;
+  if (i >= 0 && !daily[i].count) i--;
+  for (; i >= 0 && daily[i].count; i--) current++;
+  const best = daily.reduce((b, d) => (d.count > b.count ? d : b), { date: "", count: 0 });
+  return { longest, current, active: daily.filter((d) => d.count).length, best };
+}
+
+export function streaksCard(title: string, caption: string, daily: { date: string; count: number }[], t: Theme, unit = "contribution"): string {
+  const c = THEMES[t];
+  const W = 460, H = 240, X = 20, SW = 420, SY = 164, SH = 34;
+  const s = streaks(daily);
+  const label = `${title}: longest streak ${plural(s.longest.len, "day")}, current ${plural(s.current, "day")}, active on ${s.active} of ${daily.length} days`;
+  const short = (i: number) => new Date(Date.parse(daily[i].date)).toLocaleDateString("en-GB", { day: "numeric", month: "short", timeZone: "UTC" });
+  const stat = (x: number, n: number, unitWord: string, name: string, sub: string) =>
+    `<text x="${x}" y="98" fill="${c.ink}"><tspan font-family="${SERIF}" font-size="32">${num(n)}</tspan><tspan font-size="12" fill="${c.muted}"> ${unitWord}</tspan></text>
+<text x="${x}" y="118" font-size="11.5" fill="${c.ink}">${name}</text>
+<text x="${x}" y="134" font-size="10.5" fill="${c.muted}">${sub}</text>`;
+  const max = Math.max(1, ...daily.map((d) => d.count));
+  const bw = SW / Math.max(daily.length, 1);
+  const bars = daily
+    .map((d, i) => {
+      const h = d.count ? 3 + (SH - 3) * Math.sqrt(d.count / max) : 1.5;
+      return `<rect x="${(X + i * bw).toFixed(2)}" y="${(SY + SH - h).toFixed(1)}" width="${Math.max(bw - 0.4, 0.6).toFixed(2)}" height="${h.toFixed(1)}" fill="${d.count ? c.heat(Math.sqrt(d.count / max)) : c.empty}"><title>${plural(d.count, unit)} on ${dayLabel(Date.parse(d.date))}</title></rect>`;
+    })
+    .join("");
+  const run = s.longest.len
+    ? `<rect x="${(X + s.longest.start * bw).toFixed(1)}" y="${SY + SH + 4}" width="${Math.max(s.longest.len * bw, 2).toFixed(1)}" height="2.5" rx="1" fill="${c.accent}"><title>Longest streak: ${s.longest.len} days</title></rect>`
+    : "";
+  const body = `<g font-family="${SANS}">
+${stat(X, s.longest.len, s.longest.len === 1 ? "day" : "days", "Longest streak", s.longest.len ? `${short(s.longest.start)} to ${short(s.longest.end)}` : "none yet")}
+${stat(170, s.current, s.current === 1 ? "day" : "days", "Current streak", s.current ? "still going" : "starts with the next one")}
+${stat(320, s.active, "days", "Active", `of the last ${daily.length}`)}
+${bars}${run}
+${s.best.count ? `<text x="${X}" y="${H - 12}" font-size="10.5" fill="${c.muted}">Best day: ${plural(s.best.count, unit)} on ${dayLabel(Date.parse(s.best.date))}</text>` : ""}
+</g>`;
+  return frame(t, W, H, title, caption, body, label);
+}
+
+/** The people cards: title and one-line description, shared by the page and the Embed dialog. */
+export const PROFILE_CARD_INFO = {
+  ring: ["Year at a glance", "The last 12 months of contributions as a dial, one spoke per week."],
+  compass: ["Contribution compass", "Commits, pull requests, code reviews and issues as the points of a compass."],
+  heatmap: ["Contribution calendar", "The same 12 months as a calendar grid."],
+  streaks: ["Streaks", "Longest and current runs of active days, and the year as a strip."],
+  rhythm: ["Week rhythm", "Contributions by weekday as a wind rose."],
+  islands: ["Archipelago", "The 30 most-starred repos as islands, area by stars, colour by language."],
+  languages: ["Languages", "Code size by language across their public repos."],
+  voyages: ["Voyages", "Public repos they committed to this year."],
+  ports: ["Ports of call", "Other people's public repos they opened pull requests to this year."],
+} as const;
+export type ProfileCard = keyof typeof PROFILE_CARD_INFO;
+const T = (k: ProfileCard) => PROFILE_CARD_INFO[k][0];
+
+/** Renders each people card. The profile page and /api/profile-card both use this. */
+export const PROFILE_CARDS: Record<ProfileCard, (p: Profile, t: Theme) => string> = {
+  ring: (p, t) => ringCard(T("ring"), p.calendar, t, "contribution", `${p.login} · contributions, last 12 months`),
+  compass: (p, t) => compassCard(T("compass"), `${p.login} · ${plural(p.contributions, "contribution")}, last 12 months`, p.mix, t),
+  heatmap: (p, t) => heatmapCard(T("heatmap"), p.calendar, t, "contribution", `${p.login} · `),
+  streaks: (p, t) => streaksCard(T("streaks"), `${p.login} · days with contributions, last 12 months`, p.daily, t),
+  rhythm: (p, t) => rhythmCard(T("rhythm"), `${p.login} · contributions by weekday, last 12 months`, p.calendar, t, "contribution"),
+  islands: (p, t) =>
     islandsCard(
-      "Archipelago",
+      T("islands"),
       `${p.login} · ${p.repoCount > 30 ? `30 most-starred of ${num(p.repoCount)} repos` : plural(p.repoCount, "repo")}, area is stars`,
       p.login, p.repos, t,
     ),
-  languages: (p: Profile, t: Theme) =>
-    languagesCard(
-      "Languages",
-      `${p.login} · by code size, ${p.repoCount > 100 ? "100 most-starred repos" : plural(p.repoCount, "public repo")}`,
-      p.languages, t,
-    ),
-  voyages: (p: Profile, t: Theme) => voyagesCard("Voyages", `${p.login} · commits to public repos, last 12 months`, p.login, p.voyages, t),
+  languages: (p, t) =>
+    languagesCard(T("languages"), `${p.login} · by code size, ${p.repoCount > 100 ? "100 most-starred repos" : plural(p.repoCount, "public repo")}`, p.languages, t),
+  voyages: (p, t) => voyagesCard(T("voyages"), `${p.login} · commits to public repos, last 12 months`, p.login, p.voyages, t),
+  ports: (p, t) =>
+    voyagesCard(T("ports"), `${p.login} · pull requests to others' public repos, last 12 months`, p.login, p.ports, t, "No pull requests to other repos this year"),
 };
-export type ProfileCard = keyof typeof PROFILE_CARDS;
 
 export const CACHE_LONG = "public, max-age=3600, s-maxage=14400, stale-while-revalidate=86400";
 export const CACHE_SHORT = "public, max-age=60, s-maxage=60";

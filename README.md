@@ -33,13 +33,15 @@ The project's history, at `/owner/repo/commits` (also `/commits/<ref>` and `/com
 
 ## README cards
 
-The **Embed** button in every repo header gives copy-ready snippets for three images that work in any README or GitHub profile:
+The **Embed** button in every repo and profile header lists every card, with snippets as README html (follows the reader's theme), Markdown, or a bare image URL for websites. The year ring, crew and languages widgets also have their own **Copy for README** button. Repo cards:
 
 | Card | URL | Data |
 | --- | --- | --- |
 | Year ring | `/api/card/{owner}/{repo}/ring.svg` | `stats/commit_activity` |
 | Heatmap | `/api/card/{owner}/{repo}/heatmap.svg` | `stats/commit_activity` |
+| Week rhythm | `/api/card/{owner}/{repo}/rhythm.svg` | `stats/commit_activity` (same request as the ring) |
 | Crew | `/api/card/{owner}/{repo}/crew.svg` | `contributors?per_page=10`, avatars inlined |
+| Languages | `/api/card/{owner}/{repo}/languages.svg` | one GraphQL request (GitHub's language count) |
 
 Add `?theme=light` for the light version. The copied snippet uses `<picture>` so it follows the reader's GitHub theme. Cards are plain SVG drawn on the server (fonts fall back to system ones, avatars are embedded, nothing runs), and they are CDN-cached for 4 hours, so a busy README costs a few API calls, not one per view. If GitHub can't supply the data, the card says why instead of showing a broken image.
 
@@ -55,6 +57,9 @@ Paste a username or profile link (or go to `/username`) for a person's page: the
 | Archipelago (`islands`) | their 30 most-starred repos as islands, area = stars, colour = language; each opens in Atlas |
 | Languages (`languages`) | code size by language, summed over their (up to 100 most-starred) public repos |
 | Voyages (`voyages`) | the public repos they committed to in the last year. Private repos are never named |
+| Streaks (`streaks`) | longest and current runs of active days, active days, best day, and the year as a strip |
+| Week rhythm (`rhythm`) | contributions by weekday as a wind rose |
+| Ports of call (`ports`) | other people's public repos they opened pull requests to this year |
 
 Card URLs: `/api/profile-card/{username}/{card}.svg`, with `?theme=light` for light. All of it comes from **one GitHub GraphQL request** (1 point of 5,000/hour), so profiles need `GITHUB_TOKEN`. Pages are cached for an hour per person and cards for 4 hours on the CDN. Organizations get a short notice instead (their charts are their repos).
 

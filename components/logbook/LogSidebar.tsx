@@ -1,5 +1,6 @@
 "use client";
 
+import { SideSection } from "@/components/SideSection";
 import { useState } from "react";
 import { TriangleAlert } from "lucide-react";
 import type { CrewHistory } from "@/lib/crew";
@@ -42,7 +43,7 @@ export function LogSidebar({
 
   return (
     <div className="space-y-7 p-5 text-sm">
-      <Section title="The year at a glance" hint="last 52 weeks, every author">
+      <SideSection title="The year at a glance" hint="last 52 weeks, every author" embed="ring">
         {activity.state === "ok" ? (
           <>
             <YearRing weeks={activity.data} onWeek={(t) => onRange([new Date(t), new Date(t + WEEK)])} />
@@ -51,9 +52,9 @@ export function LogSidebar({
         ) : (
           <Pending what="the year" s={activity} />
         )}
-      </Section>
+      </SideSection>
 
-      <Section title="Voyage">
+      <SideSection title="Voyage">
         <dl className="grid grid-cols-2 gap-x-4 gap-y-3">
           <Fact k="Commits on this branch" v={count === null ? "…" : fmtNum(count)} />
           <Fact k="Last 52 weeks" v={yearTotal === null ? "…" : fmtNum(yearTotal)} />
@@ -78,9 +79,9 @@ export function LogSidebar({
             }
           />
         </dl>
-      </Section>
+      </SideSection>
 
-      <Section title="Crew" hint="by commits, all time">
+      <SideSection title="Crew" hint="by commits, all time" embed="crew">
         {h ? (
           <>
             <ul className="-mx-1.5">
@@ -109,10 +110,10 @@ export function LogSidebar({
         ) : (
           <Pending what="the crew" s={history} />
         )}
-      </Section>
+      </SideSection>
 
       {h && recent.length > 0 && (
-        <Section title="New crew" hint={`first commit in the last year · ${recent.length}`}>
+        <SideSection title="New crew" hint={`first commit in the last year · ${recent.length}`}>
           <div className="flex flex-wrap gap-1.5">
             {recent.slice(0, 24).map((m) => (
               <button
@@ -126,7 +127,7 @@ export function LogSidebar({
             ))}
           </div>
           {recent.length > 24 && <p className="mt-2 text-xs text-muted">and {recent.length - 24} more among the tracked contributors.</p>}
-        </Section>
+        </SideSection>
       )}
 
       <Survey owner={owner} repo={repo} commits={loaded.slice(0, SURVEY_N)} />
@@ -176,7 +177,7 @@ function Survey({ owner, repo, commits }: { owner: string; repo: string; commits
   const rank = (m: Map<string, number>, n: number) => [...m].sort((a, b) => b[1] - a[1]).slice(0, n);
 
   return (
-    <Section title="Hot spots" hint={state.s === "done" ? `in the ${state.details.length} newest commits shown` : undefined}>
+    <SideSection title="Hot spots" hint={state.s === "done" ? `in the ${state.details.length} newest commits shown` : undefined}>
       {state.s === "idle" && (
         <>
           <p className="text-xs leading-relaxed text-muted">
@@ -208,7 +209,7 @@ function Survey({ owner, repo, commits }: { owner: string; repo: string; commits
           <Ranked title="Files" rows={rank(files, 8)} total={state.details.length} />
         </div>
       )}
-    </Section>
+    </SideSection>
   );
 }
 
@@ -252,17 +253,6 @@ function Spark({ h, series, color }: { h: CrewHistory; series: number[]; color: 
   );
 }
 
-function Section({ title, hint, children }: { title: string; hint?: string; children: React.ReactNode }) {
-  return (
-    <section>
-      <h3 className="mb-2.5 flex items-baseline gap-2">
-        <span className="font-serif text-base italic">{title}</span>
-        {hint && <span className="text-xs text-muted">{hint}</span>}
-      </h3>
-      {children}
-    </section>
-  );
-}
 
 function Fact({ k, v }: { k: string; v: React.ReactNode }) {
   return (
