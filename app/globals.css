@@ -1,26 +1,69 @@
 @import "tailwindcss";
 
-:root {
-  --background: #ffffff;
-  --foreground: #171717;
-}
-
+/* A night nautical chart: ink-navy sea, slate land, brass instruments. */
 @theme inline {
-  --color-background: var(--background);
-  --color-foreground: var(--foreground);
+  --color-sea: #09101a;
+  --color-land: #111a27;
+  --color-land-2: #172231;
+  --color-coast: #2a3749;
+  --color-ink: #e6e9ee;
+  --color-muted: #8794a7;
+  --color-brass: #e0b463;
+  --color-tide: #45d6b5;
   --font-sans: var(--font-geist-sans);
   --font-mono: var(--font-geist-mono);
+  --font-serif: var(--font-spectral);
 }
 
-@media (prefers-color-scheme: dark) {
-  :root {
-    --background: #0a0a0a;
-    --foreground: #ededed;
-  }
+html {
+  color-scheme: dark;
+  background: var(--color-sea);
+  color: var(--color-ink);
 }
 
 body {
-  background: var(--background);
-  color: var(--foreground);
-  font-family: Arial, Helvetica, sans-serif;
+  font-family: var(--font-sans);
+}
+
+::selection {
+  background: color-mix(in srgb, var(--color-brass) 35%, transparent);
+}
+
+:focus-visible {
+  outline: 2px solid var(--color-brass);
+  outline-offset: 2px;
+}
+
+/* Faint graticule, the only decoration on the page. */
+.graticule {
+  background-image:
+    linear-gradient(to right, rgb(135 148 167 / 0.06) 1px, transparent 1px),
+    linear-gradient(to bottom, rgb(135 148 167 / 0.06) 1px, transparent 1px);
+  background-size: 64px 64px;
+}
+
+.shiki {
+  background: transparent !important;
+  counter-reset: line;
+}
+.shiki .line::before {
+  counter-increment: line;
+  content: counter(line);
+  display: inline-block;
+  width: 3.25em;
+  margin-right: 1.25em;
+  text-align: right;
+  color: rgb(135 148 167 / 0.45);
+}
+
+/* github.com collapses while reposcope grows into its place. */
+.swap-out, .swap-in { display: inline-block; overflow: hidden; white-space: nowrap; vertical-align: bottom; }
+.swap-in { max-width: 9ch; }
+@keyframes swap-out { to { opacity: 0; max-width: 0; } }
+@keyframes swap-in { from { opacity: 0; max-width: 0; } }
+.swap-out { max-width: 10ch; animation: swap-out 600ms 900ms cubic-bezier(.6,0,.4,1) forwards; }
+.swap-in { animation: swap-in 600ms 900ms cubic-bezier(.6,0,.4,1) backwards; }
+
+@media (prefers-reduced-motion: reduce) {
+  .swap-out, .swap-in { animation-duration: 1ms; animation-delay: 0ms; }
 }

@@ -1,36 +1,105 @@
-This is a [Next.js](https://nextjs.org) project bootstrapped with [`create-next-app`](https://nextjs.org/docs/app/api-reference/cli/create-next-app).
+# RepoScope
 
-## Getting Started
+Swap `github.com` for your RepoScope domain in any GitHub link and the repository opens as a map.
 
-First, run the development server:
-
-```bash
-npm run dev
-# or
-yarn dev
-# or
-pnpm dev
-# or
-bun dev
+```
+github.com/facebook/react/tree/main/packages   →   reposcope.dev/facebook/react/tree/main/packages
 ```
 
-Open [http://localhost:3000](http://localhost:3000) with your browser to see the result.
+## Atlas (live)
 
-You can start editing the page by modifying `app/page.tsx`. The page auto-updates as you edit the file.
+Atlas draws a repository as a zoomable map on a single `<canvas>`:
 
-This project uses [`next/font`](https://nextjs.org/docs/app/building-your-application/optimizing/fonts) to automatically optimize and load [Geist](https://vercel.com/font), a new font family for Vercel.
+- Folders are regions with borders, files are plots. Area is proportional to bytes.
+- Colour by **Language** (Linguist-style colours) or **Depth** (hypsometric tints: deep nesting climbs toward "snow").
+- Folder names are lettered across their regions and retreat into a header band once their sub-regions are big enough to carry names of their own. File names appear when there's room.
+- Click a region to fly one level deeper. Click a readable file to open its source. `Esc` goes up a level.
+- `⌘K` or `/` opens **Fly to**: type any part of a path and press Enter.
+- The minimap and scale square (how many bytes a 12 px square holds at this zoom) sit bottom right.
+- The **Index** view is the same tree as a virtualised folder list.
+- The **Field guide** sidebar shows files, folders, total size, language share (click to highlight), landmarks (largest file, deepest file, busiest folder), largest regions, largest files and file types.
+- The address bar always holds a GitHub-shaped deep link (`/tree/<ref>/<path>` or `/blob/<ref>/<path>`) to what you're looking at.
 
-## Learn More
+## Logbook (live)
 
-To learn more about Next.js, take a look at the following resources:
+The project's history, at `/owner/repo/commits` (also `/commits/<ref>` and `/commit/<sha>`, like GitHub):
 
-- [Next.js Documentation](https://nextjs.org/docs) - learn about Next.js features and API.
-- [Learn Next.js](https://nextjs.org/learn) - an interactive Next.js tutorial.
+- **The river**: a streamgraph of every week since the first commit. Each of the 10 most active people is a stream with their name lettered along it, and everyone else shares one grey stream. Group by weeks or months. Drag across it to pick a date range; click a stream to follow one person. The busiest week or month is flagged in brass.
+- **The tide** (repos under 10k commits): lines added rise above a waterline, lines removed sink below it.
+- **The year ring**: the last 52 weeks as a compass dial, one spoke per week and one ring per weekday. Click a spoke to read that week.
+- **The log**: commits grouped by day, 100 at a time with "Load older", filtered on GitHub's side by person and date range.
+- **An entry**: opening a commit shows its message, author and committer, +/− lines and changed files. Each file opens in Atlas *as the repo was at that commit*.
+- **Sidebar**: commit count, first recorded week, busiest week, the crew (top 10 with lifetime sparklines and share of commits), people whose first commit was in the last year, and an opt-in "Hot spots" survey of the files and folders the newest 20 commits touched.
 
-You can check out [the Next.js GitHub repository](https://github.com/vercel/next.js) - your feedback and contributions are welcome!
+Coming next: Import graph (parsed imports) and Crew (who works where).
 
-## Deploy on Vercel
+## How data is fetched
 
-The easiest way to deploy your Next.js app is to use the [Vercel Platform](https://vercel.com/new?utm_medium=default-template&filter=next.js&utm_source=create-next-app&utm_campaign=create-next-app-readme) from the creators of Next.js.
+Everything comes from GitHub at view time. Nothing is invented or stored.
 
-Check out our [Next.js deployment documentation](https://nextjs.org/docs/app/building-your-application/deploying) for more details.
+| What | Where | Cost |
+| --- | --- | --- |
+| Repo metadata | `GET /repos/{o}/{r}` | 1 API request |
+| Every path and size | `GET /repos/{o}/{r}/git/trees/{ref}?recursive=1` | 1 API request |
+| Trees GitHub truncates (e.g. Linux) | folder-by-folder walk | ≤ 24 extra requests; leftovers are reported as "unsurveyed" |
+| File source | `raw.githubusercontent.com` | 0 API requests, fetched only when you open a file |
+| Logbook: commit count | `commits?per_page=1`, read the `Link` header | 1 |
+| Logbook: the log | `commits?sha=&author=&since=&until=` | 1 per 100 commits |
+| Logbook: year ring | `stats/commit_activity` | 1 |
+| Logbook: river | `stats/contributors` (top 500 people, all time) | 1; parsed in a Web Worker |
+| Logbook: one commit | `commits/{sha}` | 1, only when opened |
+
+Requests go **from the browser straight to GitHub**, so each visitor uses their own anonymous quota (60 requests/hour per IP) and the Worker does almost no work. Responses are shared in memory per page session (switching views never refetches), and the browser's HTTP cache honours GitHub's `ETag`/`max-age`.
+
+**The one server route.** For repos with 10,000+ commits, `stats/contributors` is tens of megabytes (51 MB for Rails), and GitHub stalls on it when the client accepts brotli/zstd or sends an `Origin` header, which every browser does. `/api/stats/[owner]/[repo]` asks for gzip and streams the bytes through unparsed, so it stays within the Workers free-plan CPU limit. Smaller repos are fetched directly by the browser.
+
+GitHub's statistics have limits, and the UI states them where they apply: they cover the top 500 contributors on the default branch, and they have no line counts for 10k+ commit repos.
+
+Tested against facebook/react (7.3k files), rails/rails (5k), django/django (7.1k), vercel/next.js (36k) and torvalds/linux (97k, truncated → sectional walk).
+
+## Develop
+
+```bash
+npm install
+npm run dev        # http://localhost:3000
+npm test           # URL parsing, atlas building, contributor-stats reducer
+npm run lint
+```
+
+## Deploy to Cloudflare Workers (free plan)
+
+Uses the [OpenNext Cloudflare adapter](https://opennext.js.org/cloudflare). No bindings, databases or secrets are required.
+
+```bash
+npx wrangler login
+npm run preview    # build and run in the local Workers runtime
+npm run deploy     # build and deploy to <name>.<subdomain>.workers.dev
+```
+
+Configuration lives in `wrangler.jsonc` (worker name, compatibility flags) and `open-next.config.ts`. The current bundle is about 2.7 MiB gzipped, under the free plan's 3 MiB limit.
+
+### Environment variables
+
+| Name | Required | Used for |
+| --- | --- | --- |
+| `GITHUB_TOKEN` | Recommended in production | Only the `/api/stats` route (Logbook river for 10k+ commit repos). Without it, all visitors share the server's anonymous 60 requests/hour for that one call. Any classic or fine-grained token with no scopes works (public data only). |
+
+Everything else runs in the visitor's browser with their own quota. Set the token with `npx wrangler secret put GITHUB_TOKEN`, or in `.dev.vars` / `.env.local` locally. It is never sent to the browser.
+
+## Layout
+
+```
+app/                         routes: home + /[owner]/[repo]/[[...rest]]
+components/atlas/AtlasLens.tsx Atlas loading, page state, URL sync
+components/atlas/MapView.tsx canvas treemap, zoom/fly, labels, minimap, hit testing
+components/atlas/*           IndexView, FieldGuide, SourcePanel, FlyTo
+components/logbook/*         Logbook page, River, YearRing, CommitLog, CommitPanel, LogSidebar
+components/RepoFrame.tsx     shared header + repo metadata for every lens (fetched once)
+app/api/stats/...            the gzip pass-through for big contributor stats
+lib/history.ts               commits, counts, stats (202 polling), commit details
+lib/crew.ts                  contributor-stats reducer (runs in lib/crew.worker.ts)
+lib/github.ts                GitHub fetches, retries, rate-limit errors, dedup, truncation fallback
+lib/atlas.ts                 flat tree → folded hierarchy + statistics
+lib/languages.ts             extension → language + colour
+lib/parse.ts                 any pasted GitHub URL → owner/repo/rest
+```
