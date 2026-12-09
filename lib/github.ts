@@ -1,6 +1,6 @@
 // GitHub access, straight from the browser. Each visitor spends their own anonymous
-// quota (60 req/h per IP) and the worker does no work at all, which keeps hosting free.
-// ponytail: no server token proxy; add one if anonymous quota becomes the bottleneck.
+// quota (60 req/h per IP); once that runs out, requests go through /api/gh, which uses
+// the server's GITHUB_TOKEN (5,000 req/h shared by all visitors).
 
 export interface Repo {
   owner: string;
@@ -48,6 +48,22 @@ export class GitHubError extends Error {
 const API = "https://api.github.com";
 const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
 
+/** Turn a failed response into a GitHubError ("rate-limited" when the quota is spent). */
+async function toError(res: Response): Promise<GitHubError> {
+  const remaining = res.headers.get("x-ratelimit-remaining");
+  if ((res.status === 403 || res.status === 429) && (remaining === "0" || res.status === 429))
+    return new GitHubError("rate-limited", res.status, Number(res.headers.get("x-ratelimit-reset")) * 1000 || undefined);
+  const body = await res.json().catch(() => ({}));
+  return new GitHubError(body.message ?? `GitHub returned ${res.status}`, res.status);
+}
+
+/** The same GitHub path, fetched by our server (see app/api/gh). */
+export async function viaServer(path: string): Promise<Response> {
+  const res = await fetch("/api/gh" + path);
+  if (res.ok) return res;
+  throw await toError(res);
+}
+
 /** Fetch with retries and friendly errors. Resolves with any 2xx response (including 202). */
 export async function request(path: string): Promise<Response> {
   let last: unknown;
@@ -61,17 +77,19 @@ export async function request(path: string): Promise<Response> {
       continue;
     }
     if (res.ok) return res;
-    const remaining = res.headers.get("x-ratelimit-remaining");
-    if ((res.status === 403 || res.status === 429) && (remaining === "0" || res.status === 429)) {
-      const reset = Number(res.headers.get("x-ratelimit-reset")) * 1000 || undefined;
-      throw new GitHubError("rate-limited", res.status, reset);
-    }
     if (res.status >= 500) {
       last = new GitHubError(`GitHub returned ${res.status}`, res.status);
       continue;
     }
-    const body = await res.json().catch(() => ({}));
-    throw new GitHubError(body.message ?? `GitHub returned ${res.status}`, res.status);
+    const err = await toError(res);
+    if (err.message !== "rate-limited") throw err;
+    // The visitor's own quota is spent: let the server try. If it can't either, report
+    // whichever limit resets first.
+    return viaServer(path).catch((e) => {
+      if (e instanceof GitHubError && e.message === "rate-limited" && e.resetAt && err.resetAt)
+        err.resetAt = Math.min(err.resetAt, e.resetAt);
+      throw err;
+    });
   }
   throw last instanceof GitHubError ? last : new GitHubError("Could not reach GitHub", 0);
 }

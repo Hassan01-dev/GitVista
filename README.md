@@ -51,7 +51,9 @@ Everything comes from GitHub at view time. Nothing is invented or stored.
 
 Requests go **from the browser straight to GitHub**, so each visitor uses their own anonymous quota (60 requests/hour per IP) and the Worker does almost no work. Responses are shared in memory per page session (switching views never refetches), and the browser's HTTP cache honours GitHub's `ETag`/`max-age`.
 
-**The one server route.** For repos with 10,000+ commits, `stats/contributors` is tens of megabytes (51 MB for Rails), and GitHub stalls on it when the client accepts brotli/zstd or sends an `Origin` header, which every browser does. `/api/stats/[owner]/[repo]` asks for gzip and streams the bytes through unparsed, so it stays within the Workers free-plan CPU limit. Smaller repos are fetched directly by the browser.
+**The one server route, `/api/gh/...`,** forwards only the read-only GitHub endpoints above and streams the bytes through unparsed (within the Workers free-plan CPU limit). It is used in two cases:
+- **A visitor's 60/hour runs out.** The request is retried here, where `GITHUB_TOKEN` gives 5,000/hour shared by everyone. Only when both are spent does the visitor see the "limit used up" message.
+- **Contributor stats for repos with 10,000+ commits.** These are tens of megabytes (51 MB for Rails), and GitHub stalls on them when the client accepts brotli/zstd or sends an `Origin` header, which every browser does. The server asks for gzip instead.
 
 GitHub's statistics have limits, and the UI states them where they apply: they cover the top 500 contributors on the default branch, and they have no line counts for 10k+ commit repos.
 
@@ -82,9 +84,9 @@ Configuration lives in `wrangler.jsonc` (worker name, compatibility flags) and `
 
 | Name | Required | Used for |
 | --- | --- | --- |
-| `GITHUB_TOKEN` | Recommended in production | Only the `/api/stats` route (Logbook river for 10k+ commit repos). Without it, all visitors share the server's anonymous 60 requests/hour for that one call. Any classic or fine-grained token with no scopes works (public data only). |
+| `GITHUB_TOKEN` | Recommended | The `/api/gh` fallback: 5,000 requests/hour once a visitor's own 60 run out, and the River for 10k+ commit repos. Without it, the server only has its own anonymous 60/hour. A fine-grained token with "Public repositories (read-only)" and no permissions is enough. |
 
-Everything else runs in the visitor's browser with their own quota. Set the token with `npx wrangler secret put GITHUB_TOKEN`, or in `.dev.vars` / `.env.local` locally. It is never sent to the browser.
+Requests start in the visitor's browser with their own quota. Set the token with `npx wrangler secret put GITHUB_TOKEN`, or in `.dev.vars` / `.env.local` locally. It is never sent to the browser.
 
 ## Layout
 
@@ -95,7 +97,7 @@ components/atlas/MapView.tsx canvas treemap, zoom/fly, labels, minimap, hit test
 components/atlas/*           IndexView, FieldGuide, SourcePanel, FlyTo
 components/logbook/*         Logbook page, River, YearRing, CommitLog, CommitPanel, LogSidebar
 components/RepoFrame.tsx     shared header + repo metadata for every lens (fetched once)
-app/api/stats/...            the gzip pass-through for big contributor stats
+app/api/gh/[...path]         allowlisted GitHub pass-through (quota fallback, big stats)
 lib/history.ts               commits, counts, stats (202 polling), commit details
 lib/crew.ts                  contributor-stats reducer (runs in lib/crew.worker.ts)
 lib/github.ts                GitHub fetches, retries, rate-limit errors, dedup, truncation fallback

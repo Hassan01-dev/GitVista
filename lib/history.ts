@@ -1,5 +1,5 @@
 // Commit history from GitHub, fetched progressively and memoised per session.
-import { enc, GitHubError, gh, once, request } from "./github.ts";
+import { enc, GitHubError, gh, once, request, viaServer } from "./github.ts";
 import type { CrewHistory } from "./crew.ts";
 
 export interface Commit {
@@ -130,23 +130,13 @@ export function getYearActivity(owner: string, repo: string): Promise<DayActivit
   });
 }
 
-/** Via our own /api/stats route: see the note there on why big repos need it. */
-async function viaServer(path: string): Promise<Response> {
-  const res = await fetch(path);
-  if (res.ok) return res;
-  if ((res.status === 403 || res.status === 429) && res.headers.get("x-ratelimit-remaining") === "0")
-    throw new GitHubError("rate-limited", res.status, Number(res.headers.get("x-ratelimit-reset")) * 1000 || undefined);
-  const body = await res.json().catch(() => ({}));
-  throw new GitHubError(body.message ?? `GitHub returned ${res.status}`, res.status);
-}
-
 /** Repos past this many commits have multi-megabyte stats that browsers can't fetch reliably. */
 export const BIG_REPO = 10_000;
 
 export function getCrewHistory(owner: string, repo: string, big: boolean): Promise<CrewHistory> {
   return once(`crew:${owner}/${repo}`, async () => {
     const res = big
-      ? await stats(`/api/stats/${encodeURIComponent(owner)}/${encodeURIComponent(repo)}`, viaServer)
+      ? await stats(`/repos/${owner}/${repo}/stats/contributors`, viaServer)
       : await stats(`/repos/${owner}/${repo}/stats/contributors`);
     const buf = res.status === 204 ? new TextEncoder().encode("[]").buffer : await res.arrayBuffer();
     const worker = new Worker(new URL("./crew.worker.ts", import.meta.url), { type: "module" });
