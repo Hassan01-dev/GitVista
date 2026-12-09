@@ -1,6 +1,12 @@
 // Reduces GitHub's /stats/contributors payload (up to ~50 MB for big repos) to what the
 // River needs. Pure, so it runs in a Web Worker and in tests alike.
 
+// Colours by crew rank (River streams, crew card): distinct, mid-luminance.
+export const CREW_COLORS = [
+  "#E0B463", "#45D6B5", "#8E9BFF", "#E58B6D", "#9BC46B", "#C99AE8",
+  "#62B5E5", "#F0A85C", "#D97BAA", "#7FCDB0", "#C2A982", "#93A7C4",
+];
+
 export interface RawContributor {
   total: number;
   author: { login: string; avatar_url: string; html_url: string } | null;

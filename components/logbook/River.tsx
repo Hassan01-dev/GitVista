@@ -8,14 +8,10 @@ import { brushX } from "d3-brush";
 import type { CrewHistory, CrewMember } from "@/lib/crew";
 import type { CommitFilter } from "@/lib/history";
 import { fmtNum } from "@/lib/format";
+import { CREW_COLORS } from "@/lib/crew";
 
 export type Grain = "week" | "month";
 
-// Stream colours by crew rank: distinct, mid-luminance, readable under dark lettering.
-export const CREW_COLORS = [
-  "#E0B463", "#45D6B5", "#8E9BFF", "#E58B6D", "#9BC46B", "#C99AE8",
-  "#62B5E5", "#F0A85C", "#D97BAA", "#7FCDB0", "#C2A982", "#93A7C4",
-];
 const REST = "#33405a";
 const HIGHLIGHT = "#F1EBDD";
 const K = 10;

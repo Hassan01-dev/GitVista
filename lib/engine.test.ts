@@ -64,3 +64,15 @@ test("reduces contributor stats into an aligned, trimmed river", () => {
   assert.deepEqual(reduceCrew([{ total: 2, author: null, weeks: weeks([1, 1], true) }]).additions, [10, 10]);
   assert.equal(reduceCrew([]).weeks.length, 0);
 });
+
+import { crewCard, ringCard } from "./cards.ts";
+
+test("cards escape repo text and state what they count", () => {
+  const svg = crewCard("a/b", [{ login: '<img a="y">', avatar: null, commits: 3 }], "dark");
+  assert.ok(!svg.includes("<img"), "names must be escaped");
+  assert.ok(svg.includes("&lt;img a=&quot;y&quot;&gt;"));
+  const week = { week: Date.UTC(2026, 0, 4), days: [0, 2, 0, 0, 1, 0, 0], total: 3 };
+  const ring = ringCard("a/b", [week], "light");
+  assert.ok(ring.includes(">3</text>") && ring.includes("busiest on Mondays"));
+  assert.ok(ringCard("a/b", [], "dark").includes("No commits in the last year"));
+});

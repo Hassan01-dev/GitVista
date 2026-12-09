@@ -31,6 +31,18 @@ The project's history, at `/owner/repo/commits` (also `/commits/<ref>` and `/com
 - **An entry**: opening a commit shows its message, author and committer, +/− lines and changed files. Each file opens in Atlas *as the repo was at that commit*.
 - **Sidebar**: commit count, first recorded week, busiest week, the crew (top 10 with lifetime sparklines and share of commits), people whose first commit was in the last year, and an opt-in "Hot spots" survey of the files and folders the newest 20 commits touched.
 
+## README cards
+
+The **Embed** button in every repo header gives copy-ready snippets for three images that work in any README or GitHub profile:
+
+| Card | URL | Data |
+| --- | --- | --- |
+| Year ring | `/api/card/{owner}/{repo}/ring.svg` | `stats/commit_activity` |
+| Heatmap | `/api/card/{owner}/{repo}/heatmap.svg` | `stats/commit_activity` |
+| Crew | `/api/card/{owner}/{repo}/crew.svg` | `contributors?per_page=10`, avatars inlined |
+
+Add `?theme=light` for the light version. The copied snippet uses `<picture>` so it follows the reader's GitHub theme. Cards are plain SVG drawn on the server (fonts fall back to system ones, avatars are embedded, nothing runs), and they are CDN-cached for 4 hours, so a busy README costs a few API calls, not one per view. If GitHub can't supply the data, the card says why instead of showing a broken image.
+
 Coming next: Import graph (parsed imports) and Crew (who works where).
 
 ## How data is fetched
@@ -84,7 +96,7 @@ Configuration lives in `wrangler.jsonc` (worker name, compatibility flags) and `
 
 | Name | Required | Used for |
 | --- | --- | --- |
-| `GITHUB_TOKEN` | Recommended | The `/api/gh` fallback: 5,000 requests/hour once a visitor's own 60 run out, and the River for 10k+ commit repos. Without it, the server only has its own anonymous 60/hour. A fine-grained token with "Public repositories (read-only)" and no permissions is enough. |
+| `GITHUB_TOKEN` | Recommended | README cards, and the `/api/gh` fallback: 5,000 requests/hour once a visitor's own 60 run out, and the River for 10k+ commit repos. Without it, the server only has its own anonymous 60/hour. A fine-grained token with "Public repositories (read-only)" and no permissions is enough. |
 
 Requests start in the visitor's browser with their own quota. Set the token with `npx wrangler secret put GITHUB_TOKEN`, or in `.dev.vars` / `.env.local` locally. It is never sent to the browser.
 
@@ -98,6 +110,7 @@ components/atlas/*           IndexView, FieldGuide, SourcePanel, FlyTo
 components/logbook/*         Logbook page, River, YearRing, CommitLog, CommitPanel, LogSidebar
 components/RepoFrame.tsx     shared header + repo metadata for every lens (fetched once)
 app/api/gh/[...path]         allowlisted GitHub pass-through (quota fallback, big stats)
+app/api/card/...             README cards as SVG; drawing lives in lib/cards.ts
 lib/history.ts               commits, counts, stats (202 polling), commit details
 lib/crew.ts                  contributor-stats reducer (runs in lib/crew.worker.ts)
 lib/github.ts                GitHub fetches, retries, rate-limit errors, dedup, truncation fallback

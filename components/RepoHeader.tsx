@@ -1,6 +1,7 @@
 import Link from "next/link";
 import { CircleDot, Clock, ExternalLink, GitBranch, GitFork, Star } from "lucide-react";
 import { Brand } from "@/components/Brand";
+import { EmbedDialog } from "@/components/EmbedDialog";
 import type { Repo } from "@/lib/github";
 import { fmtAgo, fmtCompact } from "@/lib/format";
 
@@ -39,6 +40,7 @@ export function RepoHeader({ owner, name, repo, lens }: { owner: string; name: s
             <Stat icon={<CircleDot size={13} />} label={`${fmtCompact(repo.openIssues)} open`} title="Open issues and pull requests" />
             <Stat icon={<GitBranch size={13} />} label={repo.defaultBranch} title="Default branch" />
             <Stat icon={<Clock size={13} />} label={`pushed ${fmtAgo(repo.pushedAt)}`} />
+            <EmbedDialog owner={repo.owner} repo={repo.name} />
             <a href={repo.htmlUrl} target="_blank" rel="noreferrer" className="flex shrink-0 items-center gap-1 hover:text-ink">
               GitHub <ExternalLink size={12} />
             </a>
