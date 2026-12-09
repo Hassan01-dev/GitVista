@@ -31,7 +31,7 @@ export function RepoInput({ compact = false }: { compact?: boolean }) {
         <input
           value={value}
           onChange={(e) => (setValue(e.target.value), setError(""))}
-          placeholder="github.com/owner/repository or github.com/username"
+          placeholder="owner/repository, a username, or any GitHub link"
           aria-label="GitHub repository or profile link"
           aria-invalid={!!error}
           spellCheck={false}

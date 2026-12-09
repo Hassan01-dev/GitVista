@@ -35,6 +35,15 @@ export interface AtlasStats {
   busiestFolder: FileNode | null;
 }
 
+// Building the atlas for a 100k-path tree takes a moment: do it once per tree per session,
+// shared by every lens.
+const cache = new WeakMap<object, Atlas>();
+export function atlasOf(tree: { entries: TreeEntry[] }, repoName: string): Atlas {
+  let a = cache.get(tree);
+  if (!a) cache.set(tree, (a = buildAtlas(tree.entries, repoName)));
+  return a;
+}
+
 export function buildAtlas(entries: TreeEntry[], repoName: string): Atlas {
   const mk = (name: string, path: string, isDir: boolean): FileNode => ({
     name, path, isDir, size: 0, ext: "", lang: OTHER, files: 0, dirs: 0, depth: 0,

@@ -1,6 +1,8 @@
 import { notFound } from "next/navigation";
 import { AtlasLens } from "@/components/atlas/AtlasLens";
 import { Logbook } from "@/components/logbook/Logbook";
+import { ImportsLens } from "@/components/imports/ImportsLens";
+import { CrewLens } from "@/components/crew/CrewLens";
 import { parseRepoInput } from "@/lib/parse";
 
 type Props = PageProps<"/[owner]/[repo]/[[...rest]]">;
@@ -16,10 +18,12 @@ const one = (v: string | string[] | undefined) => (Array.isArray(v) ? v[0] : v) 
 export async function generateMetadata({ params }: Props) {
   const ref = await refFrom(params);
   if (!ref) return { title: "RepoScope" };
-  return { title: `${ref.owner}/${ref.repo} · RepoScope ${isLogbook(ref.rest) ? "Logbook" : "Atlas"}` };
+  const lens = isLogbook(ref.rest) ? "Logbook" : ref.rest[0] === "imports" ? "Imports" : ref.rest[0] === "crew" ? "Crew" : "Atlas";
+  return { title: `${ref.owner}/${ref.repo} · RepoScope ${lens}` };
 }
 
 // Mirrors GitHub's URLs: /o/r, /o/r/tree/..., /o/r/blob/... → Atlas; /o/r/commits[/ref], /o/r/commit/sha → Logbook.
+// Our own: /o/r/imports?in=<folder> → Imports; /o/r/crew?in=<folder> → Crew.
 export default async function RepoPage({ params, searchParams }: Props) {
   const ref = await refFrom(params);
   if (!ref) notFound();
@@ -32,6 +36,14 @@ export default async function RepoPage({ params, searchParams }: Props) {
         rest={ref.rest}
         initialFilter={{ author: one(q.author), since: one(q.since), until: one(q.until) }}
       />
+    );
+  }
+  if (ref.rest[0] === "imports" || ref.rest[0] === "crew") {
+    const scope = one((await searchParams).in) ?? "";
+    return ref.rest[0] === "imports" ? (
+      <ImportsLens owner={ref.owner} repo={ref.repo} scope={scope} />
+    ) : (
+      <CrewLens owner={ref.owner} repo={ref.repo} scope={scope} />
     );
   }
   return <AtlasLens owner={ref.owner} repo={ref.repo} rest={ref.rest} />;

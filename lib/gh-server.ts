@@ -25,3 +25,15 @@ export async function ghGraphql<T>(query: string, variables: Record<string, unkn
   const body = await res.json();
   return { status: res.status, data: body.data, errors: body.errors };
 }
+
+/** Images inside a README SVG can't load other URLs, so avatars are embedded as data: URIs. */
+export async function inlineImage(url: string, size: number): Promise<string | null> {
+  try {
+    const res = await fetch(`${url}${url.includes("?") ? "&" : "?"}s=${size}`);
+    if (!res.ok) return null;
+    const type = res.headers.get("content-type") ?? "image/png";
+    return `data:${type};base64,${Buffer.from(await res.arrayBuffer()).toString("base64")}`;
+  } catch {
+    return null;
+  }
+}

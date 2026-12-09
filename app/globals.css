@@ -73,3 +73,13 @@ body {
 .card-svg [font-family*="BlinkMacSystemFont"] { font-family: var(--font-sans); }
 .card-svg path[data-tip]:hover, .card-svg rect[data-tip]:hover { stroke: #F1EBDD; stroke-width: 1.5; }
 .card-svg a[data-tip]:hover circle { stroke-width: 2.5; }
+
+/* Imports: route map focus is driven by classes, not re-renders */
+.routes .route { stroke: #8794a7; stroke-opacity: 0.16; stroke-width: 1; transition: stroke-opacity 0.15s; }
+.routes.focus .route { stroke-opacity: 0.035; }
+.routes .route.out { stroke: #45d6b5; stroke-opacity: 0.85; stroke-width: 1.5; }
+.routes .route.in { stroke: #e0b463; stroke-opacity: 0.85; stroke-width: 1.5; }
+.routes.focus .leaf { opacity: 0.4; }
+.routes [data-n].on .leaf { fill: #e6e9ee; opacity: 1; font-weight: 600; }
+.routes [data-n].on circle:first-child { r: 4.5; }
+@media (prefers-reduced-motion: reduce) { .routes .route { transition: none; } }

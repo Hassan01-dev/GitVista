@@ -36,7 +36,7 @@ export default async function ProfilePage({ params }: PageProps<"/[owner]">) {
   const card = (kind: ProfileCard) => (
     <figure className="flex min-w-0 max-w-full flex-col items-start gap-3">
       <CardSvg
-        svg={PROFILE_CARDS[kind](p, "dark")}
+        svg={PROFILE_CARDS[kind](p, "dark", kind === "overview" ? `${p.avatarUrl}&s=112` : null)}
         className={`card-svg max-w-full [&>svg]:h-auto ${kind === "heatmap" ? "overflow-x-auto [&>svg]:max-w-none" : "[&>svg]:max-w-full"}`}
       />
       <CopyEmbed href={`/${p.login}`} src={`/api/profile-card/${p.login}/${kind}.svg`} alt={`${p.login}: ${PROFILE_CARD_INFO[kind][0]}`} />
@@ -100,13 +100,15 @@ export default async function ProfilePage({ params }: PageProps<"/[owner]">) {
         <p className="mb-6 max-w-[72ch] text-sm text-muted">
           Every chart here is also an image for a README. Copy one and paste it into your profile README (the repository
           named after your username) or any project&apos;s. It follows the reader&apos;s light or dark mode and refreshes every
-          few hours. Hover a chart to read it; Embed has Markdown and image-link versions too.
+          few hours. Hover a chart to read it; “Add to README” at the top has Markdown and image-link versions too.
         </p>
 
         <div className="grid items-start gap-x-8 gap-y-10 lg:grid-cols-2">
           {card("ring")}
           {card("compass")}
           <div className="min-w-0 lg:col-span-2">{card("heatmap")}</div>
+          {card("overview")}
+          {card("tides")}
           {card("streaks")}
           {card("rhythm")}
           <div className="grid min-w-0 gap-10">

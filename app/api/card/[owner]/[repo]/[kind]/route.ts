@@ -1,15 +1,15 @@
 import type { NextRequest } from "next/server";
-import { ghGraphql, ghServer, NAME } from "@/lib/gh-server";
-import { CACHE_LONG as LONG, CACHE_SHORT as SHORT, crewCard, heatmapCard, languagesCard, messageCard, rhythmCard, ringCard, svgResponse as svg, type CardCrew, type Theme } from "@/lib/cards";
+import { ghGraphql, ghServer, inlineImage, NAME } from "@/lib/gh-server";
+import { CACHE_LONG as LONG, CACHE_SHORT as SHORT, crewCard, heatmapCard, languagesCard, messageCard, repoOverviewCard, rhythmCard, ringCard, svgResponse as svg, tidesCard, type CardCrew, type Theme } from "@/lib/cards";
 import type { DayActivity } from "@/lib/history";
 
-// README cards: /api/card/{owner}/{repo}/{ring|heatmap|rhythm|crew|languages}.svg?theme=light
+// README cards: /api/card/{owner}/{repo}/{overview|ring|heatmap|tides|rhythm|crew|languages}.svg?theme=light
 // Served from the CDN cache for hours, so a popular README costs a handful of API calls.
 export const maxDuration = 30;
 
 
 class CardError extends Error {}
-const KINDS = ["ring", "heatmap", "rhythm", "crew", "languages"];
+const KINDS = ["overview", "ring", "heatmap", "tides", "rhythm", "crew", "languages"];
 
 export async function GET(req: NextRequest, ctx: RouteContext<"/api/card/[owner]/[repo]/[kind]">) {
   const { owner, repo, kind: file } = await ctx.params;
@@ -25,6 +25,10 @@ export async function GET(req: NextRequest, ctx: RouteContext<"/api/card/[owner]
         ? crewCard(name, await loadCrew(owner, repo), theme)
         : kind === "languages"
           ? await languages(owner, repo, name, theme)
+          : kind === "overview"
+            ? repoOverviewCard(await overview(owner, repo), theme)
+          : kind === "tides"
+            ? tidesCard(name, "commits per month, last 52 weeks", await loadActivity(owner, repo), theme)
           : kind === "rhythm"
             ? rhythmCard(name, "commits by weekday, last 52 weeks", await loadActivity(owner, repo), theme)
             : (kind === "ring" ? ringCard : heatmapCard)(name, await loadActivity(owner, repo), theme);
@@ -62,20 +66,8 @@ async function loadCrew(owner: string, repo: string): Promise<CardCrew[]> {
   if (res.status === 204) return [];
   const raw: { login: string; avatar_url: string; contributions: number }[] = await res.json();
   return Promise.all(
-    raw.map(async (p) => ({ login: p.login, commits: p.contributions, avatar: await inline(p.avatar_url) })),
+    raw.map(async (p) => ({ login: p.login, commits: p.contributions, avatar: await inlineImage(p.avatar_url, 44) })),
   );
-}
-
-/** Avatars must be embedded: images inside an SVG <img> can't load other URLs. */
-async function inline(url: string): Promise<string | null> {
-  try {
-    const res = await fetch(`${url}${url.includes("?") ? "&" : "?"}s=44`);
-    if (!res.ok) return null;
-    const type = res.headers.get("content-type") ?? "image/png";
-    return `data:${type};base64,${Buffer.from(await res.arrayBuffer()).toString("base64")}`;
-  } catch {
-    return null;
-  }
 }
 
 async function languages(owner: string, repo: string, name: string, theme: Theme): Promise<string> {
@@ -92,4 +84,40 @@ async function languages(owner: string, repo: string, name: string, theme: Theme
   const langs = l.edges.map((e) => ({ name: e.node.name, color: e.node.color ?? "#8794a7", bytes: e.size }));
   const listed = langs.reduce((s, x) => s + x.bytes, 0);
   return languagesCard(name, "languages by code size, as GitHub counts them (no docs or lockfiles)", langs, theme, Math.max(0, l.totalSize - listed));
+}
+
+async function overview(owner: string, repo: string) {
+  type Raw = {
+    repository: {
+      nameWithOwner: string; description: string | null; stargazerCount: number; forkCount: number; isArchived: boolean;
+      createdAt: string; pushedAt: string; licenseInfo: { spdxId: string | null; name: string } | null;
+      issues: { totalCount: number }; pullRequests: { totalCount: number };
+      languages: { totalSize: number; edges: { size: number; node: { name: string; color: string | null } }[] };
+    } | null;
+  };
+  const res = await ghGraphql<Raw>(
+    `query($o: String!, $r: String!) { repository(owner: $o, name: $r) {
+      nameWithOwner description stargazerCount forkCount isArchived createdAt pushedAt licenseInfo { spdxId name }
+      issues(states: OPEN) { totalCount } pullRequests(states: OPEN) { totalCount }
+      languages(first: 6, orderBy: { field: SIZE, direction: DESC }) { totalSize edges { size node { name color } } } } }`,
+    { o: owner, r: repo },
+  );
+  if (res.status === 401) throw new CardError("This RepoScope server has no GITHUB_TOKEN set.");
+  if (res.status === 403 || res.status === 429) throw new CardError("GitHub's hourly limit is used up. Back soon.");
+  const r = res.data?.repository;
+  if (!r) throw new CardError("No public repository with that name.");
+  return {
+    name: `${owner}/${repo}`,
+    description: r.description,
+    stars: r.stargazerCount,
+    forks: r.forkCount,
+    issues: r.issues.totalCount,
+    pulls: r.pullRequests.totalCount,
+    license: r.licenseInfo ? (r.licenseInfo.spdxId && r.licenseInfo.spdxId !== "NOASSERTION" ? r.licenseInfo.spdxId : r.licenseInfo.name) : null,
+    createdAt: r.createdAt,
+    pushedAt: r.pushedAt,
+    archived: r.isArchived,
+    languages: r.languages.edges.map((e) => ({ name: e.node.name, color: e.node.color ?? "#8794a7", bytes: e.size })),
+    langTotal: r.languages.totalSize,
+  };
 }

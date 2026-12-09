@@ -408,13 +408,151 @@ ${s.best.count ? `<text x="${X}" y="${H - 12}" font-size="10.5" fill="${c.muted}
   return frame(t, W, H, title, caption, body, label);
 }
 
+/** Activity per calendar month as tide bars with a tide line over them. */
+export function tidesCard(title: string, caption: string, weeks: DayActivity[], t: Theme, unit = "commit"): string {
+  const c = THEMES[t];
+  const W = 460, H = 250, X = 24, Y = 78, CW = 412, CH = 112;
+  const buckets: { key: string; ms: number; n: number; days: number }[] = [];
+  for (const w of weeks)
+    w.days.forEach((v, d) => {
+      const ms = w.week + d * 864e5;
+      if (ms > Date.now()) return;
+      const key = new Date(ms).toISOString().slice(0, 7);
+      const last = buckets.at(-1);
+      if (last?.key === key) {
+        last.n += v;
+        last.days++;
+      } else buckets.push({ key, ms, n: v, days: 1 });
+    });
+  const total = buckets.reduce((s, b) => s + b.n, 0);
+  const label = `${title}: ${buckets.map((b) => `${month(b.ms)} ${num(b.n)}`).join(", ")}`;
+  if (!total) return frame(t, W, H, title, caption, empty(t, W, H, Y + 60, `No ${unit}s in the last year`), label);
+
+  const max = Math.max(...buckets.map((b) => b.n));
+  const top = buckets.reduce((a, b) => (b.n > a.n ? b : a));
+  const bw = CW / buckets.length;
+  const yOf = (n: number) => Y + CH - (CH - 4) * (n / max);
+  const year = (ms: number) => new Date(ms).getUTCFullYear();
+  const bars = buckets
+    .map((b, i) => {
+      const x = X + i * bw + 3, h = Y + CH - yOf(b.n);
+      const partial = (i === 0 && new Date(b.ms).getUTCDate() !== 1) || i === buckets.length - 1;
+      const name = `${new Date(b.ms).toLocaleDateString("en-GB", { month: "long", timeZone: "UTC" })} ${year(b.ms)}`;
+      return `<g><title>${plural(b.n, unit)} in ${name}${partial ? ` (${b.days} days counted)` : ""}</title>
+<rect x="${x.toFixed(1)}" y="${Y}" width="${(bw - 6).toFixed(1)}" height="${CH}" fill="transparent"/>
+<rect x="${x.toFixed(1)}" y="${(Y + CH - Math.max(h, 1.5)).toFixed(1)}" width="${(bw - 6).toFixed(1)}" height="${Math.max(h, 1.5).toFixed(1)}" rx="3" fill="${b.n ? c.heat(Math.sqrt(b.n / max)) : c.empty}"${partial ? ' fill-opacity="0.55"' : ""}/>
+<text x="${(x + (bw - 6) / 2).toFixed(1)}" y="${Y + CH + 16}" text-anchor="middle">${month(b.ms)}</text>
+${i === 0 || year(b.ms) !== year(buckets[i - 1].ms) ? `<text x="${(x + (bw - 6) / 2).toFixed(1)}" y="${Y + CH + 29}" text-anchor="middle" font-size="9">${year(b.ms)}</text>` : ""}</g>`;
+    })
+    .join("");
+  const pts = buckets.map((b, i) => [X + (i + 0.5) * bw, yOf(b.n) - 6] as const);
+  const tide = pts.map(([x, y], i) => {
+    if (!i) return `M${x.toFixed(1)} ${y.toFixed(1)}`;
+    const [px, py] = pts[i - 1], mx = (px + x) / 2;
+    return `C${mx.toFixed(1)} ${py.toFixed(1)} ${mx.toFixed(1)} ${y.toFixed(1)} ${x.toFixed(1)} ${y.toFixed(1)}`;
+  }).join("");
+  const ti = buckets.indexOf(top);
+  const body = `<g font-family="${SANS}" font-size="10" fill="${c.muted}">
+${[0.5, 1].map((f) => `<line x1="${X}" x2="${X + CW}" y1="${(Y + CH - (CH - 4) * f).toFixed(1)}" y2="${(Y + CH - (CH - 4) * f).toFixed(1)}" stroke="${c.rule}" stroke-dasharray="2 3"/>`).join("")}
+${bars}
+<path d="${tide}" fill="none" stroke="${c.accent}" stroke-width="1.5" stroke-linecap="round" opacity="0.9"/>
+<text x="${pts[ti][0].toFixed(1)}" y="${(pts[ti][1] - 7).toFixed(1)}" text-anchor="middle" fill="${c.ink}" font-size="11">${compact(top.n)}</text>
+</g>`;
+  return frame(t, W, H, title, caption, body, label);
+}
+
+/** A row of big numbers with small labels; values are pre-formatted. */
+function statGrid(t: Theme, x0: number, y0: number, colW: number, cols: number, items: { v: string; k: string; tip?: string; dot?: string }[]) {
+  const c = THEMES[t];
+  return items
+    .map((s, i) => {
+      const x = x0 + (i % cols) * colW, y = y0 + Math.floor(i / cols) * 52;
+      const dot = s.dot ? `<circle cx="${x + 5}" cy="${y - 7}" r="5" fill="${s.dot}"/>` : "";
+      return `<g>${s.tip ? `<title>${esc(s.tip)}</title>` : ""}${dot}<text x="${s.dot ? x + 15 : x}" y="${y}" font-family="${SERIF}" font-size="${s.dot ? 17 : 24}" fill="${c.ink}">${esc(s.v)}</text>
+<text x="${x}" y="${y + 17}" font-family="${SANS}" font-size="10.5" fill="${c.muted}">${esc(s.k)}</text></g>`;
+    })
+    .join("\n");
+}
+
+/** A person's headline numbers, with their avatar (a data: URI in READMEs, a URL on the page). */
+export function overviewCard(p: Profile, t: Theme, avatar?: string | null): string {
+  const c = THEMES[t];
+  const W = 460, H = 210;
+  const s = streaks(p.daily);
+  const lang = p.languages[0];
+  const items = [
+    { v: compact(p.contributions), k: "contributions, 12 months", tip: `${num(p.contributions)} contributions in the last 12 months` },
+    { v: compact(p.stars), k: p.repoCount > 100 ? "stars, top 100 repos" : "stars earned", tip: `${num(p.stars)} stars` },
+    { v: compact(p.followers), k: "followers", tip: `${num(p.followers)} followers` },
+    { v: compact(p.repoCount), k: "public repos", tip: `${num(p.repoCount)} public repos, not forks` },
+    { v: `${s.longest.len}d`, k: "longest streak", tip: `Longest run of active days: ${plural(s.longest.len, "day")}` },
+    lang ? { v: lang.name, k: "top language", dot: lang.color, tip: `${lang.name}, by code size` } : { v: "n/a", k: "top language" },
+  ];
+  const av = avatar
+    ? `<defs><clipPath id="av"><circle cx="${W - 52}" cy="44" r="28"/></clipPath></defs>
+<image href="${esc(avatar)}" x="${W - 80}" y="16" width="56" height="56" clip-path="url(#av)"/><circle cx="${W - 52}" cy="44" r="28" fill="none" stroke="${c.border}"/>`
+    : "";
+  const label = `${p.name ?? p.login}: ${items.map((i) => `${i.v} ${i.k}`).join(", ")}`;
+  return frame(t, W, H, p.name ?? p.login, `@${p.login} · on GitHub since ${new Date(p.createdAt).getUTCFullYear()}`, `${av}${statGrid(t, 20, 104, 145, 3, items)}`, label);
+}
+
+export interface RepoOverview {
+  name: string; // owner/repo
+  description: string | null;
+  stars: number;
+  forks: number;
+  issues: number;
+  pulls: number;
+  license: string | null;
+  createdAt: string;
+  pushedAt: string;
+  archived: boolean;
+  languages: Language[];
+  langTotal: number;
+}
+
+/** A repo's pin: description, headline numbers and a language strip. */
+export function repoOverviewCard(r: RepoOverview, t: Theme): string {
+  const c = THEMES[t];
+  const W = 460, H = 214, X = 20, SW = 420, LY = 148;
+  const desc = r.description ? (r.description.length > 72 ? r.description.slice(0, 70).trimEnd() + "…" : r.description) : "No description";
+  const items = [
+    { v: compact(r.stars), k: "stars", tip: `${num(r.stars)} stars` },
+    { v: compact(r.forks), k: "forks", tip: `${num(r.forks)} forks` },
+    { v: compact(r.issues), k: "open issues", tip: `${num(r.issues)} open issues` },
+    { v: compact(r.pulls), k: "open pull requests", tip: `${num(r.pulls)} open pull requests` },
+  ];
+  let x = X, strip = "", legend = "";
+  const shown = r.languages.slice(0, 6);
+  shown.forEach((l) => {
+    const w = (l.bytes / (r.langTotal || 1)) * SW;
+    strip += `<rect x="${x.toFixed(1)}" y="${LY}" width="${Math.max(w, 1).toFixed(1)}" height="8" fill="${l.color}"><title>${esc(l.name)} ${pct(l.bytes, r.langTotal)}</title></rect>`;
+    x += w;
+  });
+  let lx = X;
+  for (const l of shown.slice(0, 4)) {
+    const text = `${l.name} ${pct(l.bytes, r.langTotal)}`;
+    legend += `<circle cx="${lx + 4}" cy="${LY + 26}" r="4" fill="${l.color}"/><text x="${lx + 12}" y="${LY + 30}">${esc(l.name)} <tspan fill="${c.muted}">${pct(l.bytes, r.langTotal)}</tspan></text>`;
+    lx += 26 + text.length * 6;
+    if (lx > X + SW - 60) break;
+  }
+  const d = (iso: string) => new Date(iso).toLocaleDateString("en-GB", { day: "numeric", month: "short", year: "numeric", timeZone: "UTC" });
+  const foot = [r.license, `since ${new Date(r.createdAt).getUTCFullYear()}`, `last push ${d(r.pushedAt)}`, r.archived ? "archived" : null].filter(Boolean).join(" · ");
+  const body = `${statGrid(t, X, 92, 105, 4, items)}
+<g font-family="${SANS}" font-size="10.5" fill="${c.ink}">${strip ? `<clipPath id="ls"><rect x="${X}" y="${LY}" width="${SW}" height="8" rx="4"/></clipPath><g clip-path="url(#ls)">${strip}</g>` : ""}${legend}</g>
+<text x="${X}" y="${H - 12}" font-family="${SANS}" font-size="10" fill="${c.muted}">${esc(foot)}</text>`;
+  return frame(t, W, H, r.name, desc, body, `${r.name}: ${items.map((i) => `${i.v} ${i.k}`).join(", ")}`);
+}
+
 /** The people cards: title and one-line description, shared by the page and the Embed dialog. */
 export const PROFILE_CARD_INFO = {
+  overview: ["Overview", "Headline numbers: contributions, stars, followers, repos, longest streak, top language."],
   ring: ["Year at a glance", "The last 12 months of contributions as a dial, one spoke per week."],
   compass: ["Contribution compass", "Commits, pull requests, code reviews and issues as the points of a compass."],
   heatmap: ["Contribution calendar", "The same 12 months as a calendar grid."],
   streaks: ["Streaks", "Longest and current runs of active days, and the year as a strip."],
   rhythm: ["Week rhythm", "Contributions by weekday as a wind rose."],
+  tides: ["Tides", "Contributions per month over the last year."],
   islands: ["Archipelago", "The 30 most-starred repos as islands, area by stars, colour by language."],
   languages: ["Languages", "Code size by language across their public repos."],
   voyages: ["Voyages", "Public repos they committed to this year."],
@@ -424,7 +562,9 @@ export type ProfileCard = keyof typeof PROFILE_CARD_INFO;
 const T = (k: ProfileCard) => PROFILE_CARD_INFO[k][0];
 
 /** Renders each people card. The profile page and /api/profile-card both use this. */
-export const PROFILE_CARDS: Record<ProfileCard, (p: Profile, t: Theme) => string> = {
+export const PROFILE_CARDS: Record<ProfileCard, (p: Profile, t: Theme, avatar?: string | null) => string> = {
+  overview: (p, t, avatar) => overviewCard(p, t, avatar),
+  tides: (p, t) => tidesCard(T("tides"), `${p.login} · contributions per month, last 12 months`, p.calendar, t, "contribution"),
   ring: (p, t) => ringCard(T("ring"), p.calendar, t, "contribution", `${p.login} · contributions, last 12 months`),
   compass: (p, t) => compassCard(T("compass"), `${p.login} · ${plural(p.contributions, "contribution")}, last 12 months`, p.mix, t),
   heatmap: (p, t) => heatmapCard(T("heatmap"), p.calendar, t, "contribution", `${p.login} · `),

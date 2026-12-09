@@ -34,8 +34,14 @@ export function EmbedDialog({ cards, href }: { cards: EmbedCard[]; href: string 
 
   return (
     <>
-      <button onClick={() => (setOpen(true), ref.current?.showModal())} className="flex shrink-0 items-center gap-1 hover:text-ink">
-        <CodeXml size={13} /> Embed
+      <button
+        onClick={() => {
+          setOpen(true);
+          ref.current?.showModal();
+        }}
+        className="flex shrink-0 items-center gap-1.5 rounded-md border border-brass/50 bg-brass/10 px-2.5 py-1 text-xs font-medium text-brass hover:border-brass hover:bg-brass/20"
+      >
+        <CodeXml size={14} /> Add to README
       </button>
       <dialog
         ref={ref}

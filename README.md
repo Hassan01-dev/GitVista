@@ -33,11 +33,13 @@ The project's history, at `/owner/repo/commits` (also `/commits/<ref>` and `/com
 
 ## README cards
 
-The **Embed** button in every repo and profile header lists every card, with snippets as README html (follows the reader's theme), Markdown, or a bare image URL for websites. The year ring, crew and languages widgets also have their own **Copy for README** button. Repo cards:
+The **Add to README** button in every repo and profile header lists every card, with snippets as README html (follows the reader's theme), Markdown, or a bare image URL for websites. The year ring, crew and languages widgets also have their own **Copy for README** button. Repo cards:
 
 | Card | URL | Data |
 | --- | --- | --- |
+| Overview | `/api/card/{owner}/{repo}/overview.svg` | one GraphQL request: stars, forks, open issues and PRs, languages, licence |
 | Year ring | `/api/card/{owner}/{repo}/ring.svg` | `stats/commit_activity` |
+| Tides | `/api/card/{owner}/{repo}/tides.svg` | `stats/commit_activity`, summed per month |
 | Heatmap | `/api/card/{owner}/{repo}/heatmap.svg` | `stats/commit_activity` |
 | Week rhythm | `/api/card/{owner}/{repo}/rhythm.svg` | `stats/commit_activity` (same request as the ring) |
 | Crew | `/api/card/{owner}/{repo}/crew.svg` | `contributors?per_page=10`, avatars inlined |
@@ -51,6 +53,8 @@ Paste a username or profile link (or go to `/username`) for a person's page: the
 
 | Card | What it shows |
 | --- | --- |
+| Overview (`overview`) | headline numbers (contributions, stars, followers, repos, longest streak, top language) with the avatar embedded |
+| Tides (`tides`) | contributions per month, last 12 months |
 | Year at a glance (`ring`) | the last 12 months of contributions as a dial |
 | Contribution compass (`compass`) | commits, pull requests, code reviews and issues as the four points of a compass, with private contributions noted but not itemised |
 | Contribution calendar (`heatmap`) | the same year as a grid |
@@ -63,7 +67,13 @@ Paste a username or profile link (or go to `/username`) for a person's page: the
 
 Card URLs: `/api/profile-card/{username}/{card}.svg`, with `?theme=light` for light. All of it comes from **one GitHub GraphQL request** (1 point of 5,000/hour), so profiles need `GITHUB_TOKEN`. Pages are cached for an hour per person and cards for 4 hours on the CDN. Organizations get a short notice instead (their charts are their repos).
 
-Coming next: Import graph (parsed imports) and Crew (who works where).
+## Imports (live)
+
+`/{owner}/{repo}/imports?in={folder}`. Reads up to 800 source files straight from `raw.githubusercontent.com` (no API quota) and parses real import statements: JS/TS (with workspace package names and tsconfig `paths`), Python, Go (per package, via `go.mod`), Ruby `require`, Java/Kotlin, C/C++ `#include`, Rust `mod`. An edge is drawn only when the target file exists in the tree; outside packages and unmatched imports are counted, never guessed. Bigger repos get a folder chooser. The map is hierarchical edge bundling; the sidebar lists the most imported files, heaviest importers, import loops, outside packages and other folders imported. Ruby `autoload` is not followed, so Rails looks sparse.
+
+## Crew (live)
+
+`/{owner}/{repo}/crew?in={folder}`. One server-side GraphQL request (`/api/crew`, 1 point, CDN-cached an hour) asks for the authors of the last 100 non-merge commits touching each of up to 20 folders. A treemap sized by bytes, tinted by each folder's leading author; click a person to see their share everywhere, click a folder for its crew and "bus factor" (people needed to cover half its recent commits). Needs `GITHUB_TOKEN`.
 
 ## How data is fetched
 

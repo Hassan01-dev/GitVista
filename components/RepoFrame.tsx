@@ -16,7 +16,7 @@ export function RepoFrame({ owner, repo, children }: { owner: string; repo: stri
   const [info, setInfo] = useState<Repo>();
   const [err, setErr] = useState<unknown>();
   const segment = usePathname().split("/")[3];
-  const lens = segment === "commits" || segment === "commit" ? "logbook" : "atlas";
+  const lens = segment === "commits" || segment === "commit" ? "logbook" : segment === "imports" || segment === "crew" ? segment : "atlas";
 
   useEffect(() => {
     let live = true;

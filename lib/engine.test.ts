@@ -124,3 +124,53 @@ test("streaks count runs of active days, and a quiet today doesn't end the curre
   assert.equal(streaks(d([1, 0, 0])).current, 0);
   assert.equal(streaks([]).longest.len, 0);
 });
+
+import { buildGraph, extractImports, loops, parseTsPaths, type RepoIndex } from "./imports.ts";
+
+test("import graph: real statements, real files only", () => {
+  const files = new Set([
+    "src/a.ts", "src/b.tsx", "src/util/index.ts", "src/c.js", "packages/shared/x.js", "packages/shared/package.json",
+    "app/__init__.py", "app/models.py", "app/views.py", "app/sub/__init__.py", "app/sub/deep.py",
+    "go.mod", "pkg/store/store.go", "pkg/store/store_test.go", "cmd/main.go",
+    "lib/gem/core.rb", "lib/gem.rb", "rb/x.rb", "rb/y.rb",
+    "src/main/java/com/acme/Foo.java", "src/main/java/com/acme/Bar.java",
+    "c/a.c", "c/a.h", "rs/lib.rs", "rs/net.rs", "rs/net/tcp.rs",
+  ]);
+  const repo: RepoIndex = {
+    files,
+    packages: new Map([["shared", { dir: "packages/shared" }]]),
+    aliases: parseTsPaths('{ // comment\n "compilerOptions": { "paths": { "@/*": ["./src/*"], }, } }', ""),
+    goModules: [{ dir: "", module: "example.com/m" }],
+  };
+  const src = (path: string, text: string) => ({ path, text });
+  const g = buildGraph([
+    src("src/a.ts", `import b from "./b";\nimport { u } from './util';\nimport type X from "@/c";\nimport React from "react";\n// import gone from "./gone";\nimport s from "shared/x";\nimport missing from "./nope";`),
+    src("src/b.tsx", `export * from "./a"; const c = require("./c.js");`),
+    src("src/util/index.ts", ""),
+    src("src/c.js", ""),
+    src("app/views.py", `"""\nimport fake\n"""\nfrom . import models\nfrom .sub import deep\nimport os, app.models as m\nfrom app.sub import thing`),
+    src("app/models.py", "from app.sub.deep import thing"),
+    src("cmd/main.go", `import (\n  "fmt"\n  "example.com/m/pkg/store"\n)`),
+    src("pkg/store/store.go", ""),
+    src("rb/x.rb", `require_relative "y"\nrequire "gem/core"\n# require "nothing"\nrequire "json"`),
+    src("src/main/java/com/acme/Foo.java", `import com.acme.Bar;\nimport java.util.List;\nimport static com.acme.Bar.helper;`),
+    src("c/a.c", `#include "a.h"\n#include <stdio.h>`),
+    src("rs/lib.rs", `mod net;\npub mod missing;`),
+    src("rs/net.rs", `mod tcp;`),
+  ], repo, "");
+  const e = new Set(g.edges.map(([a, b]) => `${g.nodes[a]} -> ${g.nodes[b]}`));
+  for (const want of [
+    "src/a.ts -> src/b.tsx", "src/a.ts -> src/util/index.ts", "src/a.ts -> src/c.js", "src/b.tsx -> src/a.ts", "src/b.tsx -> src/c.js",
+    "app/views.py -> app/models.py", "app/views.py -> app/sub/deep.py", "app/models.py -> app/sub/deep.py",
+    "cmd/ -> pkg/store/", "rb/x.rb -> rb/y.rb", "src/main/java/com/acme/Foo.java -> src/main/java/com/acme/Bar.java",
+    "c/a.c -> c/a.h", "rs/lib.rs -> rs/net.rs", "rs/net.rs -> rs/net/tcp.rs",
+  ]) assert.ok(e.has(want), want);
+  assert.ok(![...e].some((x) => x.includes("gone")), "commented-out imports add nothing");
+  assert.ok(e.has("src/a.ts -> packages/shared/x.js"), "workspace package resolves to its folder");
+  const ext = new Map(g.external.map((x) => [x.name, x.files]));
+  for (const name of ["react", "os", "fmt", "json", "java.util", "stdio.h"]) assert.ok(ext.has(name), name);
+  assert.ok(!ext.has("fake"), "imports inside docstrings are ignored");
+  assert.equal(g.unresolved, 2); // ./nope and mod missing
+  assert.deepEqual(loops(g.nodes.length, g.edges).map((l) => l.length), [2]); // a.ts <-> b.tsx
+  assert.equal(extractImports("x.ts", 'const u = "http://x"; import a from "./a"').length, 1);
+});

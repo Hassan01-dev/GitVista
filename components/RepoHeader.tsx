@@ -7,8 +7,10 @@ import { fmtAgo, fmtCompact } from "@/lib/format";
 
 /** The repo README cards (drawn by /api/card). */
 export const REPO_CARDS = [
+  ["overview", "Overview", "Stars, forks, open issues and pull requests, languages, licence. A pin for the top of a README.", "overview"],
   ["ring", "Year ring", "The last 52 weeks of commits as a dial, one spoke per week.", "commit activity"],
   ["heatmap", "Heatmap", "The same 52 weeks as a calendar grid.", "commit activity"],
+  ["tides", "Tides", "Commits per month over the last 52 weeks.", "commits per month"],
   ["rhythm", "Week rhythm", "Commits by weekday over the last 52 weeks, as a wind rose.", "commits by weekday"],
   ["crew", "Crew", "The top 10 contributors by commits, all time.", "top contributors"],
   ["languages", "Languages", "Code size by language, as GitHub counts it: docs, lockfiles and data files are left out.", "languages"],
@@ -22,8 +24,8 @@ const repoCards = (owner: string, name: string): EmbedCard[] =>
 const LENSES = [
   ["atlas", "Atlas", ""],
   ["logbook", "Logbook", "/commits"],
-  ["imports", "Imports", null],
-  ["crew", "Crew", null],
+  ["imports", "Imports", "/imports"],
+  ["crew", "Crew", "/crew"],
 ] as const;
 
 export function RepoHeader({ owner, name, repo, lens }: { owner: string; name: string; repo?: Repo; lens: string }) {
@@ -53,12 +55,12 @@ export function RepoHeader({ owner, name, repo, lens }: { owner: string; name: s
             <Stat icon={<CircleDot size={13} />} label={`${fmtCompact(repo.openIssues)} open`} title="Open issues and pull requests" />
             <Stat icon={<GitBranch size={13} />} label={repo.defaultBranch} title="Default branch" />
             <Stat icon={<Clock size={13} />} label={`pushed ${fmtAgo(repo.pushedAt)}`} />
-            <EmbedDialog cards={repoCards(repo.owner, repo.name)} href={`/${repo.owner}/${repo.name}/commits`} />
             <a href={repo.htmlUrl} target="_blank" rel="noreferrer" className="flex shrink-0 items-center gap-1 hover:text-ink">
               GitHub <ExternalLink size={12} />
             </a>
           </div>
         )}
+        {repo && <EmbedDialog cards={repoCards(repo.owner, repo.name)} href={`/${repo.owner}/${repo.name}/commits`} />}
       </div>
       <div className="flex items-end gap-5 px-4">
         <nav className="flex gap-5 text-sm" aria-label="Lenses">

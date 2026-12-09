@@ -41,7 +41,7 @@ export default function Home() {
           </p>
 
           <p className="mt-5 max-w-xl text-lg leading-relaxed text-muted">
-            Paste any GitHub link, for a repository or a person. A repository becomes a map you can fly over
+            Type a username or owner/repository, or paste any GitHub link. A repository becomes a map you can fly over
             and a history you can read. A username becomes a profile of charts you can drop into a README.
           </p>
 

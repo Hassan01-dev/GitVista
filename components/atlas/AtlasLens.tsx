@@ -10,7 +10,7 @@ import { IndexView } from "@/components/atlas/IndexView";
 import { FieldGuide } from "@/components/atlas/FieldGuide";
 import { SourcePanel } from "@/components/atlas/SourcePanel";
 import { FlyTo } from "@/components/atlas/FlyTo";
-import { ancestors, buildAtlas, resolvePath, type Atlas, type FileNode } from "@/lib/atlas";
+import { ancestors, atlasOf, resolvePath, type Atlas, type FileNode } from "@/lib/atlas";
 import { getTree, GitHubError, type Repo, type RepoTree } from "@/lib/github";
 import { repoHref } from "@/lib/parse";
 
@@ -19,8 +19,6 @@ type State =
   | { kind: "error"; err: unknown }
   | { kind: "ready"; tree: RepoTree; atlas: Atlas; startPath: string };
 
-// Building the atlas for a 100k-path tree takes a moment: do it once per tree per session.
-const atlasCache = new WeakMap<RepoTree, Atlas>();
 
 export function AtlasLens({ owner, repo, rest }: { owner: string; repo: string; rest: string[] }) {
   const info = useRepo();
@@ -45,13 +43,9 @@ export function AtlasLens({ owner, repo, rest }: { owner: string; repo: string; 
         }
       }
       tree ??= await getTree(owner, repo, r.defaultBranch, say);
-      let atlas = atlasCache.get(tree);
-      if (!atlas) {
-        say(`Drawing ${tree.entries.length.toLocaleString()} paths…`);
-        await new Promise((res) => setTimeout(res, 16));
-        atlas = buildAtlas(tree.entries, r.name);
-        atlasCache.set(tree, atlas);
-      }
+      say(`Drawing ${tree.entries.length.toLocaleString()} paths…`);
+      await new Promise((res) => setTimeout(res, 16));
+      const atlas = atlasOf(tree, r.name);
       if (live) setState({ kind: "ready", tree, atlas, startPath: path });
     })().catch((err) => live && setState({ kind: "error", err }));
     return () => {
