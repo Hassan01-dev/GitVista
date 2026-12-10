@@ -16,7 +16,7 @@ export function Brand() {
   return (
     <Link href="/" className="flex items-center gap-2 text-ink hover:text-white shrink-0">
       <Mark />
-      <span className="font-medium tracking-tight">RepoScope</span>
+      <span className="font-medium tracking-tight">GitVista</span>
     </Link>
   );
 }

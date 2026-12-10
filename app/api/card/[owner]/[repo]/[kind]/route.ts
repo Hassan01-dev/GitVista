@@ -2,13 +2,13 @@ import type { NextRequest } from "next/server";
 import { ghGraphql, ghServer, inlineImage, NAME } from "@/lib/gh-server";
 import { CACHE_LONG as LONG, CACHE_SHORT as SHORT, crewCard, heatmapCard, languagesCard, messageCard, repoOverviewCard, rhythmCard, ringCard, svgResponse as svg, tidesCard, type CardCrew, type Theme } from "@/lib/cards";
 import type { DayActivity } from "@/lib/history";
+import { getRepoOverview, GitHubProblem as CardError } from "@/lib/overview";
 
 // README cards: /api/card/{owner}/{repo}/{overview|ring|heatmap|tides|rhythm|crew|languages}.svg?theme=light
 // Served from the CDN cache for hours, so a popular README costs a handful of API calls.
 export const maxDuration = 30;
 
 
-class CardError extends Error {}
 const KINDS = ["overview", "ring", "heatmap", "tides", "rhythm", "crew", "languages"];
 
 export async function GET(req: NextRequest, ctx: RouteContext<"/api/card/[owner]/[repo]/[kind]">) {
@@ -17,7 +17,7 @@ export async function GET(req: NextRequest, ctx: RouteContext<"/api/card/[owner]
   const theme: Theme = req.nextUrl.searchParams.get("theme") === "light" ? "light" : "dark";
   const name = `${owner}/${repo}`;
   if (!NAME.test(owner) || !NAME.test(repo) || !KINDS.includes(kind))
-    return svg(messageCard("RepoScope", `Unknown card. Use ${KINDS.join(", ")}.`, theme), SHORT, 404);
+    return svg(messageCard("GitVista", `Unknown card. Use ${KINDS.join(", ")}.`, theme), SHORT, 404);
 
   try {
     const body =
@@ -26,7 +26,7 @@ export async function GET(req: NextRequest, ctx: RouteContext<"/api/card/[owner]
         : kind === "languages"
           ? await languages(owner, repo, name, theme)
           : kind === "overview"
-            ? repoOverviewCard(await overview(owner, repo), theme)
+            ? repoOverviewCard(await getRepoOverview(owner, repo), theme)
           : kind === "tides"
             ? tidesCard(name, "commits per month, last 52 weeks", await loadActivity(owner, repo), theme)
           : kind === "rhythm"
@@ -77,47 +77,11 @@ async function languages(owner: string, repo: string, name: string, theme: Theme
       languages(first: 8, orderBy: { field: SIZE, direction: DESC }) { totalSize edges { size node { name color } } } } }`,
     { o: owner, r: repo },
   );
-  if (res.status === 401) throw new CardError("This RepoScope server has no GITHUB_TOKEN set.");
+  if (res.status === 401) throw new CardError("This GitVista server has no GITHUB_TOKEN set.");
   if (res.status === 403 || res.status === 429) throw new CardError("GitHub's hourly limit is used up. Back soon.");
   const l = res.data?.repository?.languages;
   if (!l) throw new CardError("No public repository with that name.");
   const langs = l.edges.map((e) => ({ name: e.node.name, color: e.node.color ?? "#8794a7", bytes: e.size }));
   const listed = langs.reduce((s, x) => s + x.bytes, 0);
   return languagesCard(name, "languages by code size, as GitHub counts them (no docs or lockfiles)", langs, theme, Math.max(0, l.totalSize - listed));
-}
-
-async function overview(owner: string, repo: string) {
-  type Raw = {
-    repository: {
-      nameWithOwner: string; description: string | null; stargazerCount: number; forkCount: number; isArchived: boolean;
-      createdAt: string; pushedAt: string; licenseInfo: { spdxId: string | null; name: string } | null;
-      issues: { totalCount: number }; pullRequests: { totalCount: number };
-      languages: { totalSize: number; edges: { size: number; node: { name: string; color: string | null } }[] };
-    } | null;
-  };
-  const res = await ghGraphql<Raw>(
-    `query($o: String!, $r: String!) { repository(owner: $o, name: $r) {
-      nameWithOwner description stargazerCount forkCount isArchived createdAt pushedAt licenseInfo { spdxId name }
-      issues(states: OPEN) { totalCount } pullRequests(states: OPEN) { totalCount }
-      languages(first: 6, orderBy: { field: SIZE, direction: DESC }) { totalSize edges { size node { name color } } } } }`,
-    { o: owner, r: repo },
-  );
-  if (res.status === 401) throw new CardError("This RepoScope server has no GITHUB_TOKEN set.");
-  if (res.status === 403 || res.status === 429) throw new CardError("GitHub's hourly limit is used up. Back soon.");
-  const r = res.data?.repository;
-  if (!r) throw new CardError("No public repository with that name.");
-  return {
-    name: `${owner}/${repo}`,
-    description: r.description,
-    stars: r.stargazerCount,
-    forks: r.forkCount,
-    issues: r.issues.totalCount,
-    pulls: r.pullRequests.totalCount,
-    license: r.licenseInfo ? (r.licenseInfo.spdxId && r.licenseInfo.spdxId !== "NOASSERTION" ? r.licenseInfo.spdxId : r.licenseInfo.name) : null,
-    createdAt: r.createdAt,
-    pushedAt: r.pushedAt,
-    archived: r.isArchived,
-    languages: r.languages.edges.map((e) => ({ name: e.node.name, color: e.node.color ?? "#8794a7", bytes: e.size })),
-    langTotal: r.languages.totalSize,
-  };
 }

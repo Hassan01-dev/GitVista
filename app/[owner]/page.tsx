@@ -17,7 +17,10 @@ export async function generateStaticParams() {
 
 export async function generateMetadata({ params }: PageProps<"/[owner]">) {
   const { owner } = await params;
-  return { title: `${owner} · RepoScope` };
+  const title = `${owner} · GitVista`;
+  const image = `/api/og/${encodeURIComponent(owner)}`;
+  const description = `${owner}'s year on GitHub as charts, each one ready for a README.`;
+  return { title, description, openGraph: { title, description, images: image }, twitter: { card: "summary_large_image", title, images: image } };
 }
 
 export default async function ProfilePage({ params }: PageProps<"/[owner]">) {

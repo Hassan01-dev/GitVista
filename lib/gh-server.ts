@@ -4,7 +4,7 @@ export function ghServer(pathAndQuery: string): Promise<Response> {
   const headers: Record<string, string> = {
     Accept: "application/vnd.github+json",
     "Accept-Encoding": "gzip",
-    "User-Agent": "RepoScope",
+    "User-Agent": "GitVista",
   };
   if (process.env.GITHUB_TOKEN) headers.Authorization = `Bearer ${process.env.GITHUB_TOKEN}`;
   return fetch(`https://api.github.com/${pathAndQuery}`, { headers });
@@ -18,7 +18,7 @@ export async function ghGraphql<T>(query: string, variables: Record<string, unkn
   if (!process.env.GITHUB_TOKEN) return { status: 401 };
   const res = await fetch("https://api.github.com/graphql", {
     method: "POST",
-    headers: { Authorization: `Bearer ${process.env.GITHUB_TOKEN}`, "User-Agent": "RepoScope", "Content-Type": "application/json" },
+    headers: { Authorization: `Bearer ${process.env.GITHUB_TOKEN}`, "User-Agent": "GitVista", "Content-Type": "application/json" },
     body: JSON.stringify({ query, variables }),
   });
   if (!res.ok) return { status: res.status };

@@ -97,7 +97,7 @@ export function ImportsLens({ owner, repo, scope: rawScope }: { owner: string; r
   if (!tree) return <Surveying title={`Surveying ${owner}/${repo}`} msg={msg} />;
   const sources = sourcesIn(tree, scope);
   if (!sources.length)
-    return <Empty owner={owner} repo={repo} scope={scope} text="No source files here that RepoScope can read imports from (JavaScript, TypeScript, Python, Go, Ruby, Java, Kotlin, C, C++ or Rust)." />;
+    return <Empty owner={owner} repo={repo} scope={scope} text="No source files here that GitVista can read imports from (JavaScript, TypeScript, Python, Go, Ruby, Java, Kotlin, C, C++ or Rust)." />;
   if (sources.length > CAP) return <Chooser owner={owner} repo={repo} tree={tree} scope={scope} total={sources.length} />;
   return <Survey key={scope} owner={owner} repo={repo} refName={ref} tree={tree} scope={scope} />;
 }
@@ -210,7 +210,7 @@ function RoutesView({ owner, repo, refName, scope, survey }: { owner: string; re
                 </dl>
                 <p className="mt-3 text-xs leading-relaxed text-muted">
                   A route is an import statement that points at a file which exists in this repository. Imports built at
-                  runtime or through build-tool aliases RepoScope can&apos;t see are counted under &ldquo;couldn&apos;t match&rdquo;
+                  runtime or through build-tool aliases GitVista can&apos;t see are counted under &ldquo;couldn&apos;t match&rdquo;
                   and left off the map.
                   {survey.skipped > 0 && ` ${survey.skipped} files over 256 KB were skipped as likely generated.`}
                   {survey.failed > 0 && ` ${survey.failed} files couldn't be downloaded.`}
@@ -366,7 +366,7 @@ function Chooser({ owner, repo, tree, scope, total }: { owner: string; repo: str
         <Crumbs owner={owner} repo={repo} scope={scope} />
         <h2 className="mt-4 font-serif text-3xl">Pick a region to trace</h2>
         <p className="mt-2 text-muted">
-          {scope || repo} has {fmtNum(total)} source files. RepoScope reads up to {fmtNum(CAP)} at a time, so choose a
+          {scope || repo} has {fmtNum(total)} source files. GitVista reads up to {fmtNum(CAP)} at a time, so choose a
           folder. Imports into the rest of the repo are still listed.
         </p>
         <ul className="mt-6 space-y-1">

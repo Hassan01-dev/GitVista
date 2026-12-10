@@ -10,7 +10,7 @@ export const maxDuration = 30;
 const PROBLEMS: Record<string, string> = {
   "not-found": "No GitHub user with that name.",
   organization: "That's an organization. These cards are for people.",
-  "no-token": "This RepoScope server has no GITHUB_TOKEN set.",
+  "no-token": "This GitVista server has no GITHUB_TOKEN set.",
   "rate-limited": "GitHub's hourly limit is used up. Back soon.",
 };
 
@@ -19,7 +19,7 @@ export async function GET(req: NextRequest, ctx: RouteContext<"/api/profile-card
   const kind = file.replace(/\.svg$/, "") as ProfileCard;
   const theme: Theme = req.nextUrl.searchParams.get("theme") === "light" ? "light" : "dark";
   if (!OWNER.test(login) || !Object.hasOwn(PROFILE_CARDS, kind))
-    return svgResponse(messageCard("RepoScope", `Unknown card. Use ${Object.keys(PROFILE_CARDS).join(", ")}.`, theme), CACHE_SHORT, 404);
+    return svgResponse(messageCard("GitVista", `Unknown card. Use ${Object.keys(PROFILE_CARDS).join(", ")}.`, theme), CACHE_SHORT, 404);
   try {
     const p = await getProfile(login);
     const avatar = kind === "overview" ? await inlineImage(p.avatarUrl, 112) : null;

@@ -17,12 +17,16 @@ const one = (v: string | string[] | undefined) => (Array.isArray(v) ? v[0] : v) 
 
 export async function generateMetadata({ params }: Props) {
   const ref = await refFrom(params);
-  if (!ref) return { title: "RepoScope" };
+  if (!ref) return { title: "GitVista" };
   const lens = isLogbook(ref.rest) ? "Logbook" : ref.rest[0] === "imports" ? "Imports" : ref.rest[0] === "crew" ? "Crew" : "Atlas";
-  return { title: `${ref.owner}/${ref.repo} · RepoScope ${lens}` };
+  const title = `${ref.owner}/${ref.repo} · GitVista ${lens}`;
+  const image = `/api/og/${encodeURIComponent(ref.owner)}/${encodeURIComponent(ref.repo)}`;
+  const description = `${ref.owner}/${ref.repo} as a map of its code, its history and the people who wrote it.`;
+  return { title, description, openGraph: { title, description, images: image }, twitter: { card: "summary_large_image", title, images: image } };
 }
 
 // Mirrors GitHub's URLs: /o/r, /o/r/tree/..., /o/r/blob/... → Atlas; /o/r/commits[/ref], /o/r/commit/sha → Logbook.
+// Other GitHub pages (pulls, issues, blame…) are redirected in next.config.ts.
 // Our own: /o/r/imports?in=<folder> → Imports; /o/r/crew?in=<folder> → Crew.
 export default async function RepoPage({ params, searchParams }: Props) {
   const ref = await refFrom(params);

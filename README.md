@@ -1,10 +1,46 @@
-# RepoScope
+# GitVista
 
-Swap `github.com` for your RepoScope domain in any GitHub link and the repository opens as a map.
+Swap `github.com` for `gitvista.com` in any GitHub link and the repository opens as a map.
 
 ```
-github.com/facebook/react/tree/main/packages   →   reposcope.dev/facebook/react/tree/main/packages
+github.com/facebook/react/tree/main/packages   →   gitvista.com/facebook/react/tree/main/packages
 ```
+
+<a href="https://gitvista.com/Hassan01-dev/GitVista"><picture>
+  <source media="(prefers-color-scheme: light)" srcset="https://gitvista.com/api/card/Hassan01-dev/GitVista/overview.svg?theme=light">
+  <img alt="GitVista overview card for this repository" src="https://gitvista.com/api/card/Hassan01-dev/GitVista/overview.svg">
+</picture></a>
+
+<a href="https://gitvista.com/Hassan01-dev/GitVista"><picture>
+  <source media="(prefers-color-scheme: light)" srcset="https://gitvista.com/api/card/Hassan01-dev/GitVista/tides.svg?theme=light">
+  <img alt="Commits per month in this repository" src="https://gitvista.com/api/card/Hassan01-dev/GitVista/tides.svg">
+</picture></a> <a href="https://gitvista.com/Hassan01-dev/GitVista"><picture>
+  <source media="(prefers-color-scheme: light)" srcset="https://gitvista.com/api/card/Hassan01-dev/GitVista/languages.svg?theme=light">
+  <img alt="Languages in this repository" src="https://gitvista.com/api/card/Hassan01-dev/GitVista/languages.svg">
+</picture></a>
+
+These cards are GitVista's own README widgets, drawn live for this repository. Every repo and profile page has an **Add to README** button that gives you the same snippet:
+
+```html
+<a href="https://gitvista.com/OWNER/REPO"><picture>
+  <source media="(prefers-color-scheme: light)" srcset="https://gitvista.com/api/card/OWNER/REPO/overview.svg?theme=light">
+  <img alt="OWNER/REPO on GitVista" src="https://gitvista.com/api/card/OWNER/REPO/overview.svg">
+</picture></a>
+```
+
+## Any GitHub link works
+
+Replace the host and keep the rest of the path:
+
+| GitHub | GitVista |
+| --- | --- |
+| `github.com/{user}` (also `?tab=…`, `/orgs/{org}/…`) | the profile page |
+| `github.com/{o}/{r}`, `/tree/{branch}/{path}`, `/blob/{branch}/{file}` | Atlas, opened on that branch, folder or file (branch names with `/` work) |
+| `/blame/…`, `/raw/…`, `/edit/…` | redirected to the same file in Atlas |
+| `/commits`, `/commits/{branch}`, `/commit/{sha}` | Logbook |
+| `/pulls`, `/issues`, `/pull/12/files`, `/actions`, `/releases`, anything else | redirected (308) to the repo |
+
+Links shared on social sites and chat apps unfurl with an Open Graph image of the repo (stars, forks, open issues and PRs, languages) or the person (avatar, contributions, stars, followers, languages), from `/api/og/{owner}[/{repo}]`. Same single GraphQL request as the overview card, CDN-cached for hours.
 
 ## Atlas (live)
 
@@ -128,6 +164,8 @@ Configuration lives in `wrangler.jsonc` (worker name, compatibility flags) and `
 | --- | --- | --- |
 | `GITHUB_TOKEN` | Recommended (required for profiles) | Profiles (GitHub's GraphQL API has no anonymous access), README cards, and the `/api/gh` fallback: 5,000 requests/hour once a visitor's own 60 run out, and the River for 10k+ commit repos. Without it, the server only has its own anonymous 60/hour. A fine-grained token with "Public repositories (read-only)" and no permissions is enough. |
 
+| `NEXT_PUBLIC_SITE_URL` | No | Absolute base for Open Graph image links. Defaults to `https://gitvista.com`. |
+
 Requests start in the visitor's browser with their own quota. Set the token with `npx wrangler secret put GITHUB_TOKEN`, or in `.dev.vars` / `.env.local` locally. It is never sent to the browser.
 
 ## Layout
@@ -142,6 +180,8 @@ components/RepoFrame.tsx     shared header + repo metadata for every lens (fetch
 app/api/gh/[...path]         allowlisted GitHub pass-through (quota fallback, big stats)
 app/api/card/...             repo README cards as SVG; drawing lives in lib/cards.ts
 app/api/profile-card/...     people README cards (same renderers)
+app/api/og/[[...path]]       Open Graph images (next/og)
+next.config.ts               redirects for GitHub pages without a lens
 app/[owner]/page.tsx         profile page (server-rendered, cached an hour)
 lib/profile.ts               one GraphQL request → Profile
 lib/gh-server.ts             server-side GitHub fetch + GraphQL with the token

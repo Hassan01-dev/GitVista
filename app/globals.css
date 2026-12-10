@@ -56,12 +56,12 @@ body {
   color: rgb(135 148 167 / 0.45);
 }
 
-/* github.com collapses while reposcope grows into its place. */
+/* github.com becomes gitvista.com: "hub" folds away as "vista" opens. */
 .swap-out, .swap-in { display: inline-block; overflow: hidden; white-space: nowrap; vertical-align: bottom; }
-.swap-in { max-width: 9ch; }
+.swap-in { max-width: 5ch; }
 @keyframes swap-out { to { opacity: 0; max-width: 0; } }
 @keyframes swap-in { from { opacity: 0; max-width: 0; } }
-.swap-out { max-width: 10ch; animation: swap-out 600ms 900ms cubic-bezier(.6,0,.4,1) forwards; }
+.swap-out { max-width: 3ch; animation: swap-out 600ms 900ms cubic-bezier(.6,0,.4,1) forwards; }
 .swap-in { animation: swap-in 600ms 900ms cubic-bezier(.6,0,.4,1) backwards; }
 
 @media (prefers-reduced-motion: reduce) {

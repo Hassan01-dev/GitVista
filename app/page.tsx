@@ -34,10 +34,11 @@ export default function Home() {
             See inside any codebase.
           </h1>
 
-          <p className="mt-6 font-mono text-[15px] text-muted" aria-label="github.com/facebook/react becomes reposcope/facebook/react">
-            <span className="swap-out">github.com</span>
-            <span className="swap-in text-brass">reposcope</span>
-            <span className="text-ink">/facebook/react</span>
+          <p className="mt-6 font-mono text-[15px] text-muted" aria-label="github.com/facebook/react becomes gitvista.com/facebook/react">
+            <span className="text-ink">git</span>
+            <span className="swap-out">hub</span>
+            <span className="swap-in text-brass">vista</span>
+            <span className="text-ink">.com/facebook/react</span>
           </p>
 
           <p className="mt-5 max-w-xl text-lg leading-relaxed text-muted">
@@ -97,7 +98,7 @@ export default function Home() {
       </main>
 
       <footer className="mx-auto flex w-full max-w-5xl flex-wrap justify-between gap-3 px-6 py-8 text-sm text-muted">
-        <span>RepoScope reads public repositories only. Nothing you open is stored.</span>
+        <span>GitVista reads public repositories only. Nothing you open is stored.</span>
         <span>Free and open source.</span>
       </footer>
     </div>

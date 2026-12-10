@@ -48,7 +48,7 @@ function frame(t: Theme, w: number, h: number, repo: string, caption: string, bo
 <rect x="0.5" y="0.5" width="${w - 1}" height="${h - 1}" rx="10" fill="${c.bg}" stroke="${c.border}"/>
 <text x="20" y="32" font-family="${SERIF}" font-style="italic" font-size="17" fill="${c.ink}">${esc(repo)}</text>
 <text x="20" y="50" font-family="${SANS}" font-size="11" fill="${c.muted}">${esc(caption)}</text>
-<text x="${w - 16}" y="${h - 12}" text-anchor="end" font-family="${SERIF}" font-style="italic" font-size="10.5" fill="${c.muted}">RepoScope</text>
+<text x="${w - 16}" y="${h - 12}" text-anchor="end" font-family="${SERIF}" font-style="italic" font-size="10.5" fill="${c.muted}">GitVista</text>
 ${body}
 </svg>`;
 }
