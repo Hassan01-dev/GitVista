@@ -21,7 +21,8 @@ export async function GET(req: NextRequest, ctx: RouteContext<"/api/gh/[...path]
   const res = await ghServer(path + req.nextUrl.search);
   const out = new Headers({
     "content-type": res.headers.get("content-type") ?? "application/json",
-    "cache-control": res.status === 200 ? "public, max-age=300, s-maxage=3600" : "no-store",
+    // Stats (up to ~50 MB for Rails) change slowly: one trip through the function per repo per day.
+    "cache-control": res.status !== 200 ? "no-store" : rest[0] === "stats" ? "public, max-age=3600, s-maxage=86400, stale-while-revalidate=86400" : "public, max-age=300, s-maxage=3600",
   });
   for (const h of ["link", "x-ratelimit-remaining", "x-ratelimit-reset"]) {
     const v = res.headers.get(h);

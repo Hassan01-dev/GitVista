@@ -164,7 +164,7 @@ Configuration lives in `wrangler.jsonc` (worker name, compatibility flags) and `
 | --- | --- | --- |
 | `GITHUB_TOKEN` | Recommended (required for profiles) | Profiles (GitHub's GraphQL API has no anonymous access), README cards, and the `/api/gh` fallback: 5,000 requests/hour once a visitor's own 60 run out, and the River for 10k+ commit repos. Without it, the server only has its own anonymous 60/hour. A fine-grained token with "Public repositories (read-only)" and no permissions is enough. |
 
-| `NEXT_PUBLIC_SITE_URL` | No | Absolute base for Open Graph image links. Defaults to `https://gitvista.com`. |
+| `NEXT_PUBLIC_SITE_URL` | No | Absolute base for Open Graph images, `sitemap.xml` and `robots.txt`. Defaults to `https://gitvista.com`. |
 
 Requests start in the visitor's browser with their own quota. Set the token with `npx wrangler secret put GITHUB_TOKEN`, or in `.dev.vars` / `.env.local` locally. It is never sent to the browser.
 

@@ -125,7 +125,7 @@ test("streaks count runs of active days, and a quiet today doesn't end the curre
   assert.equal(streaks([]).longest.len, 0);
 });
 
-import { buildGraph, extractImports, loops, parseTsPaths, type RepoIndex } from "./imports.ts";
+import { buildGraph, extractImports, loops, byFolder, parseTsPaths, type RepoIndex } from "./imports.ts";
 
 test("import graph: real statements, real files only", () => {
   const files = new Set([
@@ -171,6 +171,9 @@ test("import graph: real statements, real files only", () => {
   for (const name of ["react", "os", "fmt", "json", "java.util", "stdio.h"]) assert.ok(ext.has(name), name);
   assert.ok(!ext.has("fake"), "imports inside docstrings are ignored");
   assert.equal(g.unresolved, 2); // ./nope and mod missing
+  const f = byFolder(["src/a/x.ts", "src/a/y.ts", "src/b/z.ts", "src/top.ts", "src/go/"], [[0, 1], [0, 2], [1, 2], [3, 0], [2, 4]], "src/");
+  assert.deepEqual(f.nodes, ["src/a/", "src/b/", "src/top.ts", "src/go/"]);
+  assert.deepEqual(f.edges, [[0, 1], [2, 0], [1, 3]]); // a→a dropped, a→b once
   assert.deepEqual(loops(g.nodes.length, g.edges).map((l) => l.length), [2]); // a.ts <-> b.tsx
   assert.equal(extractImports("x.ts", 'const u = "http://x"; import a from "./a"').length, 1);
 });

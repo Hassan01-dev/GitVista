@@ -314,6 +314,31 @@ export function buildGraph(sources: { path: string; text: string }[], repo: Repo
   };
 }
 
+/**
+ * The same routes between folders instead of files: each file joins its own folder (files at the
+ * scope's top level stay as they are), routes inside one folder are dropped, the rest deduplicated.
+ */
+export function byFolder(nodes: string[], edges: [number, number][], prefix: string): { nodes: string[]; edges: [number, number][] } {
+  const group = (n: string) => (n.endsWith("/") || dirOf(n) === prefix ? n : dirOf(n));
+  const out: string[] = [];
+  const index = new Map<string, number>();
+  const map = nodes.map((n) => {
+    const g = group(n);
+    if (!index.has(g)) index.set(g, out.push(g) - 1);
+    return index.get(g)!;
+  });
+  const seen = new Set<string>();
+  const folded: [number, number][] = [];
+  for (const [a, b] of edges) {
+    const e: [number, number] = [map[a], map[b]];
+    if (e[0] !== e[1] && !seen.has(`${e[0]}>${e[1]}`)) {
+      seen.add(`${e[0]}>${e[1]}`);
+      folded.push(e);
+    }
+  }
+  return { nodes: out, edges: folded };
+}
+
 /** Groups of files that import each other in a loop (strongly connected components, size ≥ 2). */
 export function loops(n: number, edges: [number, number][]): number[][] {
   const adj: number[][] = Array.from({ length: n }, () => []);

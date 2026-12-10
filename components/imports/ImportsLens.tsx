@@ -7,13 +7,15 @@ import { useRepo } from "@/components/RepoFrame";
 import { Failure, Surveying } from "@/components/Status";
 import { SideSection } from "@/components/SideSection";
 import { RouteMap } from "@/components/imports/RouteMap";
+import { Segmented } from "@/components/Segmented";
 import { getTree, once, rawUrl, type RepoTree } from "@/lib/github";
-import { buildGraph, loops, PARSEABLE, parseTsPaths, SKIP, type ImportGraph, type RepoIndex } from "@/lib/imports";
+import { buildGraph, byFolder, loops, PARSEABLE, parseTsPaths, SKIP, type ImportGraph, type RepoIndex } from "@/lib/imports";
 import { fmtNum } from "@/lib/format";
 import { repoHref } from "@/lib/parse";
 
 /** Files read per survey. Raw file reads cost no API quota, but reading takes time. */
 const CAP = 800;
+const FOLDERS_FROM = 200;
 const MAX_BYTES = 256 * 1024; // bigger files are almost always generated
 
 type Survey = { graph: ImportGraph; failed: number; skipped: number };
@@ -137,10 +139,20 @@ function Survey({ owner, repo, refName, tree, scope }: { owner: string; repo: st
 }
 
 function RoutesView({ owner, repo, refName, scope, survey }: { owner: string; repo: string; refName: string; scope: string; survey: Survey }) {
-  const { graph } = survey;
+  const prefix = scope ? scope + "/" : "";
+  // Past a couple of hundred files the rim gets crowded: start with folders, files one click away.
+  const [unit, setUnit] = useState<"files" | "folders">(survey.graph.nodes.length > FOLDERS_FROM ? "folders" : "files");
+  const graph = useMemo(
+    () => (unit === "folders" ? { ...survey.graph, ...byFolder(survey.graph.nodes, survey.graph.edges, prefix) } : survey.graph),
+    [survey.graph, unit, prefix],
+  );
   const [selected, setSelected] = useState<number | null>(null);
   const [hover, setHover] = useState<number | null>(null);
-  const prefix = scope ? scope + "/" : "";
+  const switchUnit = (u: "files" | "folders") => {
+    setSelected(null);
+    setHover(null);
+    setUnit(u);
+  };
 
   const { outs, ins, cycles } = useMemo(() => {
     const outs: number[][] = graph.nodes.map(() => []);
@@ -163,9 +175,18 @@ function RoutesView({ owner, repo, refName, scope, survey }: { owner: string; re
         <div className="flex flex-wrap items-center gap-x-4 gap-y-1 border-b border-coast px-4 py-2.5 text-sm">
           <Crumbs owner={owner} repo={repo} scope={scope} />
           <span className="text-xs text-muted">
-            {fmtNum(graph.nodes.length)} files · {fmtNum(graph.edges.length)} routes · hover a file, click to pin it
+            {fmtNum(graph.nodes.length)} {unit === "files" ? "files" : "folders and top-level files"} · {fmtNum(graph.edges.length)} routes · hover {unit === "files" ? "a file" : "a folder"}, click to pin it
           </span>
           <span className="ml-auto flex items-center gap-3 text-xs text-muted">
+            <Segmented
+              value={unit}
+              onChange={switchUnit}
+              options={[
+                ["folders", "Folders"],
+                ["files", "Files"],
+              ]}
+              label="Show routes between"
+            />
             <Key color="#45d6b5" label="imports" />
             <Key color="#e0b463" label="imported by" />
           </span>

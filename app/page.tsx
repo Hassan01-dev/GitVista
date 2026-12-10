@@ -14,8 +14,8 @@ const LENSES = [
   ["Atlas", "The whole repository as a zoomable map, coloured by language.", true],
   ["Logbook", "The whole history as a river of contributors, plus every commit in order.", true],
   ["Profiles", "Paste a username for their year, their repos as islands, their languages and more.", true],
-  ["Import graph", "Which files depend on which, parsed from real import statements.", false],
-  ["Crew", "Who works where, from the files their commits touch.", false],
+  ["Import graph", "Which files depend on which, parsed from real import statements.", true],
+  ["Crew", "Who works where, from the folders their recent commits touch.", true],
 ] as const;
 
 export default function Home() {

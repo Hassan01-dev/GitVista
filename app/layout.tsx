@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import Script from "next/script";
 import { Geist, Geist_Mono, Spectral } from "next/font/google";
+import { SITE } from "@/lib/site";
 import "./globals.css";
 
 const geistSans = Geist({ variable: "--font-geist-sans", subsets: ["latin"] });
@@ -15,7 +16,7 @@ const spectral = Spectral({
 const description = "Paste a GitHub repository or username: explore code as a map, read its history, and put live charts in any README.";
 
 export const metadata: Metadata = {
-  metadataBase: new URL(process.env.NEXT_PUBLIC_SITE_URL ?? "https://gitvista.com"),
+  metadataBase: new URL(SITE),
   title: "GitVista · See inside any codebase",
   description,
   openGraph: { siteName: "GitVista", type: "website", images: "/api/og", description },
