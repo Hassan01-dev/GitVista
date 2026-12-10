@@ -181,6 +181,7 @@ app/api/gh/[...path]         allowlisted GitHub pass-through (quota fallback, bi
 app/api/card/...             repo README cards as SVG; drawing lives in lib/cards.ts
 app/api/profile-card/...     people README cards (same renderers)
 app/api/og/[[...path]]       Open Graph images (next/og)
+app/llms.txt, sitemap.ts, robots.ts  what AI assistants and search engines read (llms.txt lists every card URL)
 next.config.ts               redirects for GitHub pages without a lens
 app/[owner]/page.tsx         profile page (server-rendered, cached an hour)
 lib/profile.ts               one GraphQL request → Profile

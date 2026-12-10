@@ -13,12 +13,14 @@ const spectral = Spectral({
   style: ["normal", "italic"],
 });
 
-const description = "Paste a GitHub repository or username: explore code as a map, read its history, and put live charts in any README.";
+const description =
+  "Free GitHub README widgets and repository visualizations. Paste a repo or username: explore code as a map, read its history, and embed live stats, contribution, streak, language and contributor cards in any README.";
 
 export const metadata: Metadata = {
   metadataBase: new URL(SITE),
   title: "GitVista · See inside any codebase",
   description,
+  alternates: { types: { "text/markdown": "/llms.txt" } },
   openGraph: { siteName: "GitVista", type: "website", images: "/api/og", description },
   twitter: { card: "summary_large_image", images: "/api/og" },
 };

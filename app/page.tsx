@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { SITE } from "@/lib/site";
 import { Brand } from "@/components/Brand";
 import { RepoInput } from "@/components/RepoInput";
 
@@ -9,6 +10,20 @@ const STEPS = [
   ["We read the tree", "Two requests to GitHub fetch every path and size. Nothing is stored on our side."],
   ["Fly around", "Folders become regions, files become plots sized by their bytes. Zoom until names appear."],
 ];
+
+// What search engines and AI assistants read about the site (schema.org).
+const JSON_LD = JSON.stringify({
+  "@context": "https://schema.org",
+  "@type": "WebApplication",
+  name: "GitVista",
+  url: SITE,
+  applicationCategory: "DeveloperApplication",
+  operatingSystem: "Any (web browser)",
+  offers: { "@type": "Offer", price: "0", priceCurrency: "USD" },
+  description:
+    "Free GitHub README widgets (repo stats, contribution heatmap, streaks, languages, contributors) and interactive visualizations of any public repository: a code map, commit history, import graph and who works where.",
+  featureList: ["GitHub README stats cards", "Profile README widgets", "Contribution heatmap and streaks", "Repository code map", "Commit history river", "Import graph", "Code ownership by folder"],
+}).replace(/</g, "\\u003c");
 
 const LENSES = [
   ["Atlas", "The whole repository as a zoomable map, coloured by language.", true],
@@ -28,6 +43,7 @@ export default function Home() {
         </a>
       </header>
 
+      <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: JSON_LD }} />
       <main className="mx-auto w-full max-w-5xl flex-1 px-6">
         <section className="pt-[12vh] pb-20">
           <h1 className="font-serif text-5xl leading-[1.05] tracking-tight sm:text-6xl">
